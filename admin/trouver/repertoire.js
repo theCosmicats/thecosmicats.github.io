@@ -23,16 +23,83 @@ window.Repertoire = o => {
   corps.append(lecteur);
   const son = $('audio', lecteur); let joue = '';
   const enLecture = id => joue === id && !son.paused;
-  const stop = () => { joue = ''; son.pause(); son.removeAttribute('src'); lecteur.hidden = true; corps.classList.remove('ecoute'); };
-  function ecouter(id) {
+  const attendre = oui => { lecteur.classList.toggle('charge', oui); boutons(); };
+  const stop = () => { joue = ''; son.pause(); son.removeAttribute('src'); lecteur.hidden = true; corps.classList.remove('ecoute'); attendre(false); };
+  /* Un MP3 ajouté ici est dans le dépôt privé : on le lit avec la clé, puis on le garde le temps de la visite. */
+  const locaux = new Map();
+  const garderLocal = (chemin, blob) => { const u = URL.createObjectURL(blob); locaux.set(chemin, u); if (locaux.size > 6) { const [k, v] = [...locaux].find(([, x]) => x !== u && x !== son.src); URL.revokeObjectURL(v); locaux.delete(k); } return u; };
+  const adresse = async a => a.url || locaux.get(a.fichier) || garderLocal(a.fichier, await window.API('lireAudio', { chemin: a.fichier }));
+  const panne = e => e && e.code === 404 ? "Ce MP3 n'est plus dans le dépôt du groupe. Ajoute-le de nouveau." : "Cet enregistrement ne répond pas. Vérifie ta connexion ou le lien.";
+  async function ecouter(id) {
     const m = morceau(id); if (!m || !m.audio) return;
-    if (joue === id) return son.paused ? son.play() : son.pause();
-    joue = id; son.src = m.audio.url; $('b', lecteur).textContent = m.titre; lecteur.hidden = false; corps.classList.add('ecoute');
-    son.play().catch(() => {});
+    if (joue === id) { if (son.hasAttribute('src')) son.paused ? son.play().catch(() => {}) : son.pause(); return; }
+    son.pause(); son.removeAttribute('src'); joue = id; $('b', lecteur).textContent = m.titre; lecteur.hidden = false; corps.classList.add('ecoute');
+    const a = m.audio, pret = a.url || locaux.get(a.fichier); let u = pret;
+    if (!pret) { attendre(true); try { u = await adresse(a); } catch (e) { if (joue === id) { stop(); o.toast(panne(e)); } return; } if (joue !== id) return; attendre(false); }
+    son.src = u;
+    son.play().catch(e => { if (e.name === 'NotAllowedError' && joue === id) o.toast('Le MP3 est prêt. Appuie encore une fois sur Écouter.'); }); // certains téléphones exigent un geste après le chargement
   }
-  son.addEventListener('error', () => { if (!joue) return; stop(); o.peindre(); o.toast("Cet enregistrement ne répond pas. Vérifie ta connexion ou le lien."); });
-  for (const e of ['play', 'pause']) son.addEventListener(e, () => $$('[data-a=r-ecoute]').forEach(b => { b.innerHTML = boutonEcoute(b.dataset.id, b.dataset.t); }));
-  const boutonEcoute = (id, t) => `${ico(enLecture(id) ? 'pause' : 'lecture', t ? 20 : 18)}${t ? `<span>${enLecture(id) ? 'Pause' : 'Écouter'}</span>` : `<span class="invisible">${enLecture(id) ? 'Pause' : 'Écouter'}</span>`}`;
+  son.addEventListener('error', () => { if (!joue || !son.hasAttribute('src')) return; stop(); o.peindre(); o.toast(panne()); });
+  const boutons = () => $$('[data-a=r-ecoute]').forEach(b => { b.innerHTML = boutonEcoute(b.dataset.id, b.dataset.t); });
+  for (const e of ['play', 'pause']) son.addEventListener(e, boutons);
+  const boutonEcoute = (id, t) => { const l = enLecture(id), mot = l ? 'Pause' : joue === id && lecteur.classList.contains('charge') ? 'Chargement…' : 'Écouter'; return `${ico(l ? 'pause' : 'lecture', t ? 20 : 18)}<span${t ? '' : ' class="invisible"'}>${mot}</span>`; };
+
+  /* ---------- MP3 d'un morceau : ajouter, remplacer, supprimer ---------- */
+  const MAX = 25e6, mega = n => `${(n / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Mo`;
+  const envois = new Map(); // id du morceau : { fichier, part, arret, erreur }
+  const choix = document.createElement('input'); choix.type = 'file'; choix.id = 'r-fichier'; choix.accept = '.mp3,audio/mpeg'; choix.hidden = true; corps.append(choix);
+  const choisir = id => { choix.value = ''; choix.dataset.id = id; choix.click(); };
+  choix.addEventListener('change', () => { if (choix.files[0]) envoyer(choix.dataset.id, choix.files[0]); });
+  const etatEnvoi = e => e.erreur || (e.part >= 1 ? 'Presque fini…' : `Envoi, ${Math.round(e.part * 100)} %`);
+  async function envoyer(id, fichier) {
+    if (envois.has(id) && !envois.get(id).erreur) return;
+    if (fichier.size > MAX) return o.toast(`Ce fichier fait ${mega(fichier.size)}, la limite est de ${mega(MAX)}. Exporte-le en MP3 plus léger, par exemple en 192 kbit/s.`);
+    const e = { fichier, part: 0, arret: new AbortController() }; let duree;
+    try { duree = Math.round((await window.OUTILS.ouvrirMp3(fichier)).duree); } catch (x) { return o.toast(/MP3/.test(x.message) ? x.message : "Ce fichier ne s'ouvre pas. Choisis-le de nouveau."); }
+    envois.set(id, e); o.peindre();
+    const chemin = `audio/${window.OUTILS.nomFichier((morceau(id) || {}).titre)}-${uid('')}.mp3`;
+    try {
+      const sha = await window.API('envoyerAudio', { chemin, fichier, signal: e.arret.signal, avance: p => {
+        e.part = p; $$('.envoi').forEach(z => { if (z.dataset.id === id) { $('.etat', z).textContent = etatEnvoi(e); $('progress', z).value = p; } });
+      } });
+      envois.delete(id); garderLocal(chemin, fichier);
+      const m = morceau(id), a = { fichier: chemin, sha, nom: fichier.name.slice(0, 200), taille: fichier.size };
+      if (!m) { jeter(a); return perdu(); }
+      const avant = m.audio, note = !m.duree && duree; if (joue === id) stop();
+      const u = o.defaire(() => { m.audio = a; if (note) m.duree = duree; }); jeter(avant); jeter(a);
+      o.toast(`MP3 ${avant ? 'remplacé' : 'ajouté'} pour ${m.titre}${note ? `, durée notée : ${mn(duree)}` : ''}`, 'Annuler', () => { if (joue === id) stop(); u(); });
+    } catch (x) {
+      if (x.quoi === 'arret') envois.delete(id); else e.erreur = `${x.message || "L'envoi s'est arrêté."} Le MP3 n'est pas enregistré.`;
+      o.peindre();
+    }
+  }
+  addEventListener('beforeunload', ev => { if ([...envois.values()].some(e => !e.erreur)) ev.preventDefault(); });
+  function sansMp3(m) {
+    const a = m.audio; if (!a) return; if (joue === m.id) stop();
+    const u = o.defaire(() => { delete m.audio; }); jeter(a); o.toast(`MP3 supprimé, ${m.titre} reste au répertoire`, 'Annuler', u);
+  }
+  async function telecharger(m) {
+    if (m.audio.url) return void open(m.audio.url, '_blank', 'noopener');
+    try { const l = document.createElement('a'); l.href = await adresse(m.audio); l.download = m.audio.nom || `${m.titre}.mp3`; l.click(); } catch (e) { o.toast(panne(e)); }
+  }
+  /* Un fichier n'est effacé du dépôt que lorsque plus aucun morceau ne s'en sert, une fois passé le délai pour annuler.
+     La liste survit à la fermeture de la page. */
+  const CORBEILLE = 'tdd/audio-corbeille', lireCorbeille = () => { try { return JSON.parse(localStorage.getItem(CORBEILLE)) || []; } catch { return []; } };
+  const ecrireCorbeille = l => { try { l.length ? localStorage.setItem(CORBEILLE, JSON.stringify(l)) : localStorage.removeItem(CORBEILLE); } catch { /* stockage bloqué */ } };
+  let tri;
+  function jeter(a) { if (!a || !a.fichier) return; ecrireCorbeille([...lireCorbeille().filter(x => x.fichier !== a.fichier), { fichier: a.fichier, sha: a.sha }]); clearTimeout(tri); tri = setTimeout(vider, 15000); }
+  async function vider() {
+    for (const x of lireCorbeille()) {
+      if (!E().morceaux.some(m => m.audio && m.audio.fichier === x.fichier)) { try { await window.API('retirerAudio', { chemin: x.fichier, sha: x.sha }); } catch { continue; } }
+      ecrireCorbeille(lireCorbeille().filter(y => y.fichier !== x.fichier));
+    }
+  }
+  if (lireCorbeille().length) tri = setTimeout(vider, 15000);
+  const ligneMp3 = m => {
+    const e = envois.get(m.id), id = esc(m.id);
+    if (e) return `<div class="envoi" data-id="${id}"><p><b>${esc(e.fichier.name)}</b><span class="etat" role="status">${esc(etatEnvoi(e))}</span></p>${e.erreur ? `<button class="btn" type="button" data-a="r-mp3-encore" data-id="${id}">Réessayer</button>` : `<progress max="1" value="${e.part}" aria-label="Envoi du MP3"></progress>`}<button class="voir petit" type="button" data-a="r-mp3-arret" data-id="${id}">${e.erreur ? 'Abandonner' : "Arrêter l'envoi"}</button></div>`;
+    return m.audio ? `<button class="rg" type="button" data-a="r-mp3" data-id="${id}" aria-haspopup="menu"><span class="vig">${ico(m.audio.url ? 'lien' : 'musique', 20)}</span><span><b>${esc(m.audio.nom || 'Enregistrement')}</b><em>${m.audio.url ? 'Par un lien' : `MP3, ${mega(m.audio.taille || 0)}`}</em></span><span class="fin">Modifier</span></button>` : '';
+  };
 
   /* ---------- Feuille : parties, paroles, accords ---------- */
   const DIESES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], BEMOLS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
@@ -155,7 +222,8 @@ window.Repertoire = o => {
     const suite = s.set && setlist(s.set) ? compter(setlist(s.set)).ms : [], i = suite.findIndex(x => x.id === m.id);
     return { sur: i >= 0 ? `${i + 1} sur ${suite.length} · ${m.artiste || ''}`.replace(/ · $/, '') : m.artiste || '', titre: m.titre,
       outils: `<button class="rond" type="button" data-a="r-plus" data-id="${esc(m.id)}" aria-label="Plus d'actions" aria-haspopup="menu">${ico('points', 20)}</button>`,
-      corps: `<div class="actions">${m.audio ? `<button class="btn or" type="button" data-a="r-ecoute" data-id="${esc(m.id)}" data-t="1">${boutonEcoute(m.id, 1)}</button>` : ''}<button class="btn" type="button" data-a="r-setlist" data-id="${esc(m.id)}">${ico('liste', 18)}Setlist</button></div>
+      corps: `<div class="actions">${m.audio ? `<button class="btn or" type="button" data-a="r-ecoute" data-id="${esc(m.id)}" data-t="1">${boutonEcoute(m.id, 1)}</button>` : envois.has(m.id) ? '' : `<button class="btn or" type="button" data-a="r-mp3-ajouter" data-id="${esc(m.id)}">${ico('import', 18)}Ajouter un MP3</button>`}<button class="btn" type="button" data-a="r-setlist" data-id="${esc(m.id)}">${ico('liste', 18)}Setlist</button></div>
+        ${ligneMp3(m)}
         <button class="rg" type="button" data-a="r-modifier" data-id="${esc(m.id)}"><span class="vig">${ico('musique', 20)}</span><span><b>${esc(carac(m)) || 'Tonalité, tempo, durée'}</b>${m.accordage ? `<em>Accordage : ${esc(m.accordage)}</em>` : ''}</span><span class="fin">${carac(m) ? 'Modifier' : 'Ajouter'}</span></button>
         ${m.essai ? '' : `<p class="sec">Où en est le groupe</p><div class="cran" role="radiogroup" aria-label="Niveau">${[1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" data-a="r-niveau" data-id="${n}" aria-checked="${m.niveau === n}" aria-label="${n}, ${NIVEAUX[n]}" class="${n <= (m.niveau || 0) ? 'on' : ''}"></button>`).join('')}<span>${NIVEAUX[m.niveau || 0] || 'Pas encore noté'}</span></div>`}
         ${dans.length ? `<p class="petit doux">Dans ${esc(dans.map(x => x.nom).join(', '))}</p>` : ''}
@@ -170,7 +238,7 @@ window.Repertoire = o => {
   const fSaisie = (sur, titre, form, id, corps, bouton = 'Enregistrer') => ({ fixe: true, saisie: true, rendu: () => ({ sur, titre, corps: `<form id="f-r" data-f="${form}" data-id="${esc(id)}">${corps}</form>`, pied: `<button class="btn or large" type="submit" form="f-r">${bouton}</button>` }) });
   const fFicheM = m => fSaisie(m ? m.titre : 'Répertoire', m ? 'Modifier le morceau' : vue.onglet === 'essai' ? 'Proposer un morceau' : 'Nouveau morceau', 'r-morceau', m ? m.id : '',
     champ('t', 'Titre', m?.titre, 'required maxlength="200" autofocus') + champ('a', 'Artiste', m ? m.artiste : '', `maxlength="200" placeholder="${esc(G.nom)} pour une compo"`) + champ('k', 'Tonalité', m?.ton, 'maxlength="40" placeholder="Sol min (Gm)"')
-    + champ('b', 'Tempo, en BPM', m?.bpm, 'type="number" min="20" max="400" inputmode="numeric"') + champ('d', 'Durée', m?.duree ? mn(m.duree) : '', 'maxlength="8" placeholder="3:45"') + champ('g', 'Accordage', m?.accordage, 'maxlength="60"') + champ('u', "Lien vers l'enregistrement (mp3)", m?.audio?.url, 'type="url" maxlength="1000"'), m ? 'Enregistrer' : vue.onglet === 'essai' ? 'Proposer' : 'Ajouter au répertoire');
+    + champ('b', 'Tempo, en BPM', m?.bpm, 'type="number" min="20" max="400" inputmode="numeric"') + champ('d', 'Durée', m?.duree ? mn(m.duree) : '', 'maxlength="8" placeholder="3:45"') + champ('g', 'Accordage', m?.accordage, 'maxlength="60"') + champ('u', m?.audio?.fichier ? "Lien vers un autre enregistrement, à la place du MP3" : "Lien vers l'enregistrement, si le MP3 est déjà en ligne", m?.audio?.url, 'type="url" maxlength="1000"'), m ? 'Enregistrer' : vue.onglet === 'essai' ? 'Proposer' : 'Ajouter au répertoire');
   const fFeuille = m => fSaisie(m.titre, 'Structure et paroles', 'r-feuille', m.id, `<p class="petit">Une ligne qui commence par # ouvre une partie. Les accords s'écrivent entre crochets : [Gm].</p><div class="choix" style="margin-top:12px">${PARTIES.map(p => `<button class="puce" type="button" data-a="r-partie" data-id="${p}">${p}</button>`).join('')}</div><textarea class="entree feuille-t" name="t" aria-label="Structure et paroles" maxlength="20000" spellcheck="false">${esc(m.feuille || '')}</textarea>`);
   const fNotes = m => fSaisie(m.titre, 'Notes', 'r-notes', m.id, `<textarea class="entree" name="t" rows="12" autofocus aria-label="Notes" maxlength="10000">${esc(m.notes || '')}</textarea>`);
   const fSet = s => fSaisie('Setlists', s ? 'Réglages de la setlist' : 'Nouvelle setlist', 's-reglages', s ? s.id : '', champ('n', 'Nom', s?.nom, 'required maxlength="200" autofocus') + champ('v', 'Durée visée, en minutes', s?.vise || '', 'type="number" min="0" max="600" inputmode="numeric"') + champ('e', 'Temps entre deux morceaux, en secondes', s ? s.ecart || 0 : 30, 'type="number" min="0" max="600" inputmode="numeric"'), s ? 'Enregistrer' : 'Créer');
@@ -196,13 +264,15 @@ window.Repertoire = o => {
     'r-tri': b => o.menu(b, Object.entries(TRIS).map(([k, [t]]) => [k === vue.tri ? 'ok' : 'droite', t, '', () => { vue.tri = k; o.peindre(); }])),
     'r-nouveau': () => o.ouvrir(fFicheM(null)), 'r-fiche': b => o.ouvrir(fMorceau(b.dataset.id, b.closest('#ordre') ? vue.set : '')), 'r-suite': b => { const f = o.haute(); f.s.id = b.dataset.id; f.s.ton = 0; o.peindre(); $('.f-corps', f.el).scrollTop = 0; },
     'r-modifier': b => o.ouvrir(fFicheM(morceau(b.dataset.id))), 'r-feuille': b => o.ouvrir(fFeuille(morceau(b.dataset.id))), 'r-notes': b => o.ouvrir(fNotes(morceau(b.dataset.id))), 'r-setlist': b => o.ouvrir(fDans(b.dataset.id)),
+    'r-mp3-ajouter': b => choisir(b.dataset.id), 'r-mp3-encore': b => envoyer(b.dataset.id, envois.get(b.dataset.id).fichier), 'r-mp3-arret': b => { const e = envois.get(b.dataset.id); if (!e) return; if (e.erreur) { envois.delete(b.dataset.id); o.peindre(); } else e.arret.abort(); },
+    'r-mp3': b => { const m = morceau(b.dataset.id); o.menu(b, [['import', 'Remplacer le MP3', 'Choisir un autre fichier', () => choisir(m.id)], ['export', m.audio.url ? 'Ouvrir le lien' : 'Télécharger', '', () => telecharger(m)], ['corbeille', 'Supprimer le MP3', 'Le morceau reste', () => sansMp3(m), 'danger']]); },
     'r-ton': b => { const s = o.haute().s; s.ton = (s.ton + +b.dataset.id) % 12; o.peindre(); }, 'r-accords': () => { const s = o.haute().s; s.accords = !s.accords; o.peindre(); },
     'r-niveau': b => { const m = morceau(o.haute().s.id); if (m) o.defaire(() => { m.niveau = +b.dataset.id; }); },
     'r-partie': b => { const t = $('.feuille-t', o.haute().el), i = t.selectionStart, av = t.value.slice(0, i).replace(/\s+$/, ''), ap = t.value.slice(t.selectionEnd).replace(/^\s+/, ''), tete = `${av ? av + '\n\n' : ''}# ${b.dataset.id}\n`; t.value = tete + (ap ? '\n' + ap : ''); t.focus(); t.setSelectionRange(tete.length, tete.length); },
     'r-vote': b => { const [id, v] = duo(b), m = morceau(id), k = 'v_' + moi; if (m) o.defaire(() => { if (m[k] === +v) delete m[k]; else m[k] = +v; }); },
     'r-adopter': b => { const m = morceau(b.dataset.id), u = o.defaire(() => { delete m.essai; m.niveau = m.niveau || 1; }); o.toast(`${m.titre} entre au répertoire`, 'Annuler', u); },
     'r-plus': b => { const m = morceau(b.dataset.id); o.menu(b, [['note', 'Modifier', '', () => o.ouvrir(fFicheM(m))], m.essai ? ['ok', 'Adopter', '', () => A['r-adopter'](b)] : ['bulle', "Remettre à l'essai", 'Le groupe revote', () => { const u = o.defaire(() => { m.essai = true; }); o.toast(`${m.titre} repasse à l'essai`, 'Annuler', u); }],
-      ['corbeille', 'Supprimer', 'Aussi des setlists', () => { o.fermer(); if (joue === m.id) stop(); const u = o.defaire(() => { const e = E(); e.morceaux.splice(e.morceaux.findIndex(x => x.id === m.id), 1); e.setlists.forEach(s => { s.items = s.items.filter(i => i.m !== m.id); }); }); o.toast(`${m.titre} supprimé`, 'Annuler', u); }, 'danger']]); },
+      ['corbeille', 'Supprimer', 'Aussi des setlists', () => { o.fermer(); if (joue === m.id) stop(); envois.get(m.id)?.arret.abort(); jeter(m.audio); const u = o.defaire(() => { const e = E(); e.morceaux.splice(e.morceaux.findIndex(x => x.id === m.id), 1); e.setlists.forEach(s => { s.items = s.items.filter(i => i.m !== m.id); }); }); o.toast(`${m.titre} supprimé`, 'Annuler', u); }, 'danger']]); },
     's-nouvelle': () => o.ouvrir(fSet(null)), 's-ajouter': b => o.ouvrir(fAjouter(b.dataset.id)), 's-poignee': () => {},
     's-pause': b => { const [sid, i] = duo(b), s = setlist(sid); o.ouvrir(fPause(s, i && s.items.find(x => x.id === i))); }, 's-durees': b => o.ouvrir(fDurees(compter(setlist(b.dataset.id)).manque)),
     's-bascule': b => { const [sid, id] = duo(b), s = setlist(sid); if (s) o.defaire(() => { if (s.items.some(i => i.m === id)) s.items = s.items.filter(i => i.m !== id); else s.items.push({ id: uid('i'), m: id, pos: Math.max(0, ...s.items.map(i => i.pos)) + 1 }); }); },
@@ -218,8 +288,8 @@ window.Repertoire = o => {
       const m = id && morceau(id), d = secondes(f.d.value), u = f.u.value.trim(), t = f.t.value.trim(); if (!t) return; if (id && !m) return perdu();
       if (d === null) return o.toast('Écris la durée en minutes et secondes, par exemple 3:45.');
       if (u && !/^https:\/\//i.test(u)) return o.toast("Le lien de l'enregistrement doit commencer par https://.");
-      const poser = x => { x.titre = t; x.artiste = f.a.value.trim(); changer(x, 'ton', f.k.value.trim()); changer(x, 'bpm', Math.round(+f.b.value) || 0); changer(x, 'duree', d); changer(x, 'accordage', f.g.value.trim()); if (!u) delete x.audio; else if (!x.audio || x.audio.url !== u) x.audio = { nom: t, url: u }; };
-      if (m) { o.fermer(); o.defaire(() => poser(m)); return; }
+      const poser = x => { x.titre = t; x.artiste = f.a.value.trim(); changer(x, 'ton', f.k.value.trim()); changer(x, 'bpm', Math.round(+f.b.value) || 0); changer(x, 'duree', d); changer(x, 'accordage', f.g.value.trim()); if (!u) { if (x.audio?.url) delete x.audio; } else if (!x.audio || x.audio.url !== u) x.audio = { nom: t, url: u }; };
+      if (m) { const a = m.audio; if (u && u !== a?.url && joue === m.id) stop(); o.fermer(); o.defaire(() => poser(m)); if (m.audio !== a) jeter(a); return; }
       const n = { id: uid('m'), cree: Date.now(), ...(o.nom ? { par: moi } : {}), ...(vue.onglet === 'essai' ? { essai: true, ['v_' + moi]: 1 } : { niveau: 1 }) }; poser(n); o.fermer();
       const an = o.defaire(() => { E().morceaux.push(n); }); o.toast(n.essai ? `${t} est à l'essai` : `${t} est au répertoire`, 'Annuler', an);
     },
