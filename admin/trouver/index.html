@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; font-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org; connect-src 'self' https://api.github.com https://tiles.openfreemap.org; worker-src blob:; child-src blob:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#141545">
+<title>Trouver des dates · The Cosmicats</title>
+<link rel="icon" href="../../images/icone.png">
+<link rel="apple-touch-icon" href="../../images/icone-iphone.png">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
+<link rel="stylesheet" href="style.css?v=db78efb6">
+</head>
+<body>
+<header class="barre">
+  <div class="groupe"><span class="blason" id="blason"></span><span id="groupe-nom"></span></div>
+  <button class="rond" type="button" data-a="menu-donnees" aria-label="Mes données" aria-haspopup="menu"></button>
+</header>
+<main>
+  <div class="tete">
+    <div>
+      <p class="sur" id="retards" hidden></p>
+      <h1>Trouver des dates</h1>
+    </div>
+    <button class="btn or" type="button" data-a="nouvelle" id="btn-nouvelle"></button>
+  </div>
+  <div class="bulle" id="bulle" role="note" hidden>
+    <p>Les lieux où jouer autour de chez vous, sur une carte. Tu les mets dans tes pistes et tu suis tes démarchages jusqu'au concert.</p>
+    <button class="btn" type="button" data-a="compris">C'est compris</button>
+  </div>
+  <div class="onglets" role="tablist">
+    <button type="button" role="tab" id="o-carte" aria-controls="p-carte" data-a="onglet" data-id="carte">Où jouer</button>
+    <button type="button" role="tab" id="o-pistes" aria-controls="p-pistes" data-a="onglet" data-id="pistes">Mes pistes <small id="n-pistes"></small></button>
+  </div>
+  <section id="p-carte" role="tabpanel" aria-labelledby="o-carte">
+    <div class="filtres" id="filtres"></div>
+    <div class="duo">
+      <section class="liste" id="liste" aria-label="Les lieux"></section>
+      <div class="carte-boite">
+        <div id="carte"></div>
+        <div class="zoom">
+          <button type="button" data-a="zoom" data-id="1" aria-label="Zoomer">+</button>
+          <button type="button" data-a="zoom" data-id="-1" aria-label="Dézoomer">−</button>
+        </div>
+        <p class="carte-err" id="carte-err" hidden>La carte ne répond pas. Vérifie ta connexion ; la liste, elle, reste utilisable.</p>
+      </div>
+    </div>
+  </section>
+  <section id="p-pistes" role="tabpanel" aria-labelledby="o-pistes" hidden></section>
+</main>
+<div id="feuilles"></div>
+<div id="toasts" role="status" aria-live="polite"></div>
+<input type="file" id="fichier" accept="application/json,.json" hidden>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
+<script src="icones.js?v=325c2623"></script>
+<script src="etat.js?v=1d4fb0bf"></script>
+<script src="app.js?v=e216faeb"></script>
+<script src="../acces.js?v=2"></script>
+<script src="depot.js?v=83972742"></script>
+<script src="partage.js?v=f4a75b48"></script>
+</body>
+</html>
