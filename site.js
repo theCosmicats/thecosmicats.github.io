@@ -1,40 +1,14 @@
 {
-  const C = window.CONTENU || {};
-  const MAIL = "cosmicats.band@gmail.com";
+  const MAIL = document.body.dataset.mail, CLE = document.body.dataset.cle, APERCU = "apercu" in document.body.dataset;
   const $ = (id) => document.getElementById(id);
-  const el = (tag, texte, attrs = {}) => {
-    const n = document.createElement(tag);
-    if (texte) n.textContent = texte;
-    for (const k in attrs) n.setAttribute(k, attrs[k]);
-    return n;
-  };
 
-  /* Chiffres, en une phrase */
-  const ch = (C.chiffres || []).map((c) => (/^(19|20)\d\d$/.test(c.nombre) ? c.texte + " " + c.nombre : c.nombre + " " + c.texte));
-  if (ch.length) $("chiffres").textContent = (ch.length > 1 ? ch.slice(0, -1).join(", ") + ", " : "") + ch[ch.length - 1] + ".";
-
-  /* Concerts à venir, le plus proche en premier */
-  const t = new Date();
-  const jour = [t.getFullYear(), String(t.getMonth() + 1).padStart(2, "0"), String(t.getDate()).padStart(2, "0")].join("-");
-  const dates = (C.concerts || []).filter((x) => /^\d{4}-\d\d-\d\d$/.test(x.date) && x.date >= jour).sort((a, b) => a.date.localeCompare(b.date));
-  $("liste-dates").append(...dates.map((x) => {
-    const quand = new Date(x.date + "T12:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "long", year: "numeric" });
-    const li = el("li"), lieu = el("span");
-    lieu.append(el("b", x.lieu), x.ville ? ", " + x.ville : "");
-    li.append(el("time", quand + (x.heure ? ", " + x.heure : ""), { datetime: x.date }), lieu);
-    if (/^https?:\/\//.test(x.lien || "")) li.append(el("a", "Infos", { href: x.lien, "aria-label": "Infos, " + x.lieu }));
-    return li;
-  }));
-  $("dates").hidden = !dates.length;
-
-  /* Vidéos YouTube */
-  const videos = (C.videos || []).filter((v) => /^[\w-]{11}$/.test(v.id));
-  $("videos").append(...videos.map((v) => {
-    const d = el("div");
-    d.append(el("iframe", "", { src: "https://www.youtube-nocookie.com/embed/" + v.id, title: v.titre, loading: "lazy", allow: "autoplay; encrypted-media; fullscreen; picture-in-picture", allowfullscreen: "", referrerpolicy: "strict-origin-when-cross-origin" }));
-    return d;
-  }));
-  $("videos").hidden = !videos.length;
+  /* Concerts : les dates passées depuis la dernière publication disparaissent */
+  if ($("dates")) {
+    const t = new Date();
+    const jour = [t.getFullYear(), String(t.getMonth() + 1).padStart(2, "0"), String(t.getDate()).padStart(2, "0")].join("-");
+    for (const li of $("liste-dates").querySelectorAll("li")) if (li.dataset.date < jour) li.remove();
+    $("dates").hidden = !$("liste-dates").children.length;
+  }
 
   /* Extraits : la forme d'onde est celle du morceau, on peut cliquer dedans */
   const son = new Audio();
@@ -78,8 +52,9 @@
   son.onended = () => { etat(actif, false); avance(actif, 0); };
 
   /* Formulaires */
-  const direct = !!C.cleFormulaire;
+  const direct = !!CLE;
   const envoyer = async (form, note, sujet, corps, champs, merci) => {
+    if (APERCU) { note.textContent = "Aperçu : rien n'est envoyé."; return; }
     if (!direct) {
       note.textContent = "Votre messagerie s'ouvre avec l'e-mail déjà rédigé, il reste à l'envoyer. Rien ne s'ouvre ? Écrivez à " + MAIL + ".";
       location.href = "mailto:" + MAIL + "?subject=" + encodeURIComponent(sujet) + "&body=" + encodeURIComponent(corps);
@@ -92,7 +67,7 @@
       const r = await fetch("https://api.web3forms.com/submit", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ ...champs, access_key: C.cleFormulaire, subject: sujet, replyto: champs.email }),
+        body: JSON.stringify({ ...champs, access_key: CLE, subject: sujet, replyto: champs.email }),
       });
       if (!r.ok) throw 0;
       note.textContent = merci;
@@ -102,15 +77,13 @@
     }
     bouton.disabled = false;
   };
-  if (!direct) $("demande-note").textContent = "Le bouton ouvre votre messagerie avec la demande déjà rédigée pour le groupe.";
-
-  $("demande").onsubmit = (e) => {
+  if ($("demande")) $("demande").onsubmit = (e) => {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(e.target));
     const corps = [v.msg, "", "Date envisagée : " + (v.date || "à définir"), "Salle / structure : " + (v.structure || "non précisé"), "Téléphone : " + (v.tel || "non précisé"), "", v.nom, v.email].join("\r\n");
     envoyer(e.target, $("demande-note"), "Demande de concert, " + (v.structure || v.nom), corps, v, "Demande envoyée. On vous répond par e-mail.");
   };
-  $("news").onsubmit = (e) => {
+  if ($("news")) $("news").onsubmit = (e) => {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(e.target));
     envoyer(e.target, $("news-note"), "Inscription aux news", "Bonjour, je veux recevoir les news de The Cosmicats à cette adresse : " + v.email, v, "Inscription enregistrée.");

@@ -1,0 +1,60 @@
+{
+  "version": "2026-12-29T14:45:00.000Z",
+  "site": {
+    "titre": "The Cosmicats — Rock, pop and groove ! · Nantes",
+    "description": "The Cosmicats : Rock, pop and groove ! Groupe de Nantes. Dates de concert, extraits et contact booking.",
+    "partage": "images/partage.jpg"
+  },
+  "ouverture": {
+    "accroche": "Rock, pop and groove. Cinq musiciens de la région nantaise, sur scène depuis 2023.",
+    "ordinateur": { "src": "images/fond-scene.jpg", "y": 20 },
+    "telephone": { "src": "images/fond-groupe.jpg", "ratio": 1.4824, "nom": 81 }
+  },
+  "concerts": [],
+  "morceaux": [
+    { "titre": "Help me Out", "son": "audio/help-me-out.mp3", "duree": 38, "onde": "123677677777798888878786776677886878677788888878746677767667675676667776766566658776565543211111" },
+    { "titre": "En l'air", "son": "audio/en-l-air.mp3", "duree": 34, "onde": "125667672456868466534366876678685654896787688656767736555565676465566566466666645665863653432211" },
+    { "titre": "Save our Souls", "son": "audio/save-our-souls.mp3", "duree": 42, "onde": "111266876589775467687857757576685876699867678788987876856886786667787577555555543111111111111111" }
+  ],
+  "reprises": "Queen, M, The Eagles, Gala, ABBA, Rita Mitsouko...",
+  "videos": [
+    { "id": "_1VvSMj3n5o", "titre": "Freed from desire par The Cosmicats" },
+    { "id": "QIqKNnR_EvA", "titre": "À celle qui dure de M par The Cosmicats" },
+    { "id": "ydjVZAUCcGc", "titre": "Femme des Cosmicats" }
+  ],
+  "photos": [
+    { "src": "images/live1.jpg", "description": "The Cosmicats sur scène, vus depuis le public", "y": 60 },
+    { "src": "images/live2.jpg", "description": "The Cosmicats sur scène en plein air", "y": 60 }
+  ],
+  "groupe": {
+    "intro": "Nous sommes The Cosmicats, un groupe composé de 5 musicien.ne.s de la région nantaise.",
+    "offre": [
+      "un pop-rock coloré, un brin cosmique",
+      "un concert énergique de 1h30",
+      "des compos originales et des reprises",
+      "notre propre sono si vous n'êtes pas équipés"
+    ],
+    "ou": "Nous nous produisons dans les bars et événements de la région nantaise (Les Filles de la Côte, le Brocéliande, Jarry Party...) et serions ravi.e.s de venir faire danser le public !",
+    "chiffres": [
+      { "nombre": "21", "texte": "morceaux au répertoire" },
+      { "nombre": "18", "texte": "concerts joués" },
+      { "nombre": "2023", "texte": "sur scène depuis" }
+    ]
+  },
+  "membres": [
+    { "prenom": "Lucie", "role": "chant, guitare", "photo": "images/membre-lucie.jpg", "y": 50 },
+    { "prenom": "Matthieu", "role": "batterie", "photo": "images/membre-matthieu.jpg", "y": 50 },
+    { "prenom": "Vincent", "role": "basse", "photo": "images/membre-vincent.jpg", "y": 50 },
+    { "prenom": "Geoffrey", "role": "guitare", "photo": "images/membre-geoffrey.jpg", "y": 50 },
+    { "prenom": "Florian", "role": "clavier", "photo": "images/membre-florian.jpg", "y": 50, "dore": true }
+  ],
+  "booker": "Salles, bars, festivals, soirées privées : un set clé en main, rodé sur scène.",
+  "contact": {
+    "email": "cosmicats.band@gmail.com",
+    "instagram": "https://www.instagram.com/thecosmicats/",
+    "facebook": "https://www.facebook.com/profile.php?id=61555967186544",
+    "youtube": "https://www.youtube.com/@TheCosmicats",
+    "cleFormulaire": ""
+  },
+  "sections": { "dates": true, "ecouter": true, "live": true, "groupe": true, "booker": true, "news": true }
+}
