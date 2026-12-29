@@ -4,13 +4,14 @@
   "use strict";
   const DEPOT = "theCosmicats/thecosmicats.github.io", BRANCHE = "main", API = "https://api.github.com/repos/" + DEPOT;
   const SITE = "https://thecosmicats.github.io/", BRUT = "https://raw.githubusercontent.com/" + DEPOT + "/" + BRANCHE + "/";
-  const NOUVELLE_CLE = "https://github.com/settings/personal-access-tokens/new?name=Site+Cosmicats&description=Mise+%C3%A0+jour+du+site+du+groupe&target_name=theCosmicats&expires_in=366&contents=write";
-  const O = window.OUTILS, R = window.RENDU;
+  const NOUVELLE_CLE = "https://github.com/settings/personal-access-tokens/new?name=Site+Cosmicats+" + new Date().toISOString().slice(0, 10) + "&description=Mise+%C3%A0+jour+du+site+du+groupe&target_name=theCosmicats&expires_in=366&contents=write";
+  const MES_CLES = "https://github.com/settings/personal-access-tokens";
+  const O = window.OUTILS, R = window.RENDU, A = window.ACCES;
 
   let C = null;              // contenu en cours de modification
   let BASE = null;           // contenu publié
   let TETE = null;           // dernière version connue sur GitHub
-  let CLE = null, FIN_CLE = "";
+  let CLE = null, FIN_CLE = null;
   const FICHIERS = new Map(); // nouveaux fichiers : chemin -> { blob, url }
   let onglet = "dates", ouvert = null, publie = false;
 
@@ -67,10 +68,8 @@
     } catch { return null; }
   }
   let attente;
-  function garder() {
-    clearTimeout(attente);
-    attente = setTimeout(() => (modifie() ? brouillon("ecrire", { contenu: C, version: BASE.version, quand: Date.now(), fichiers: [...FICHIERS].map(([p, f]) => [p, f.blob]) }) : brouillon("effacer")), 500);
-  }
+  const sauver = () => { clearTimeout(attente); return modifie() ? brouillon("ecrire", { contenu: C, version: BASE.version, quand: Date.now(), fichiers: [...FICHIERS].map(([p, f]) => [p, f.blob]) }) : brouillon("effacer"); };
+  function garder() { clearTimeout(attente); attente = setTimeout(sauver, 500); }
 
   /* ---------- état ---------- */
   const modifie = () => !!C && sansVersion(C) !== sansVersion(BASE);
@@ -241,7 +240,8 @@
       titre("Sections affichées"), h("div", { class: "coches" }, [["dates", "Prochaines dates"], ["ecouter", "Extraits"], ["live", "En live"], ["groupe", "Le groupe"], ["booker", "Booking"], ["news", "Inscription par e-mail"]].map(([k, n]) => coche(n, S, k))),
       titre("Google et partage"), champ("Titre du site", C.site, "titre"), champ("Description", C.site, "description", { lignes: 4 }), h("div", { class: "carte" }, h("div", { class: "rang" }, image(C.site.partage, { class: "vignette large" }), h("div", { class: "pile" }, h("p", {}, "Image affichée quand on partage le lien du site."), h("div", { class: "actions" }, bouton("Changer l'image", () => choisir("image/*", false, (f) => photo(f, (s) => { C.site.partage = s; }, { prefixe: "partage", recadre: [1200, 630] }))))))),
       titre("Versions précédentes", "Reprenez une ancienne version, vérifiez-la dans l'aperçu, puis publiez-la.", bouton("Afficher les versions", (e) => { e.target.disabled = true; historique(hist).catch(echec).finally(() => { e.target.disabled = false; }); })), hist,
-      titre("Connexion"), CLE ? [h("p", {}, "Cet appareil peut publier.", FIN_CLE && " La clé est valable jusqu'au " + FIN_CLE + "."), bouton("Déconnecter cet appareil", () => { stock.oublier("cosmicats-cle"); CLE = null; afficher(); barre(); message("Clé effacée de cet appareil."); })] : [h("p", {}, "Aucune clé sur cet appareil : vous pouvez tout essayer, mais pas publier."), bouton("Connecter cet appareil", () => connexion(), { class: "btn plein" })]];
+      titre("Mot de passe", "Le même sur tous les appareils. Pour le changer, il faut une nouvelle clé GitHub." + (FIN_CLE ? " La clé actuelle est valable jusqu'au " + FIN_CLE.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) + "." : "")),
+      h("div", { class: "actions" }, bouton("Changer le mot de passe", async () => { await sauver(); ecranReglage("changer"); }), bouton("Se déconnecter", quitter))];
   }
   async function historique(z) {
     z.replaceChildren(h("p", { class: "discret" }, "Chargement…"));
@@ -258,36 +258,91 @@
   async function api(p, a) {
     a = a || {}; let r;
     const H = { Accept: a.brut ? "application/vnd.github.raw+json" : "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
-    if (CLE) H.Authorization = "Bearer " + CLE;
+    if (CLE && !a.anonyme) H.Authorization = "Bearer " + CLE;
     try { r = await fetch(API + p, { method: a.methode || "GET", headers: H, body: a.corps ? JSON.stringify(a.corps) : undefined, cache: "no-store" }); }
     catch { throw new Error("GitHub est injoignable. Vérifiez votre connexion internet."); }
     if (!r.ok) {
       const e = new Error(r.status === 401 ? "GitHub refuse la clé : elle est erronée ou expirée." : r.status === 403 || r.status === 404 ? "Cette clé n'a pas accès au site. Vérifiez le dépôt choisi et le droit « Contents : Read and write »." : "GitHub a répondu par une erreur (" + r.status + "). Réessayez dans un instant.");
       e.code = r.status; throw e;
     }
-    const f = r.headers.get("github-authentication-token-expiration"); if (f) { const d = new Date(f.replace(" UTC", "Z").replace(" ", "T")); if (!isNaN(d)) FIN_CLE = d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }); }
+    const f = r.headers.get("github-authentication-token-expiration"); if (f) { const d = new Date(f.replace(" UTC", "Z").replace(" ", "T")); if (!isNaN(d)) FIN_CLE = d; }
     return a.brut ? r : r.json();
   }
   /* Crée un fichier fantôme, non rattaché au site : seul moyen de vérifier le droit d'écriture */
   const verifierCle = () => api("/git/blobs", { methode: "POST", corps: { content: "ok", encoding: "utf-8" } });
 
-  function connexion() {
-    const s = { cle: "" }, durable = h("input", { type: "checkbox", id: "dur-cle", checked: true });
-    const e = h("input", { id: "cle", type: "password", name: "password", autocomplete: "current-password", placeholder: "github_pat_…", oninput: () => { s.cle = e.value.trim(); } });
-    const d = fenetre("Connecter cet appareil", [
-      h("p", {}, "La clé autorise cet appareil à modifier ce site, et rien d'autre. Elle se crée une fois, en deux minutes."),
-      h("ol", { class: "etapes" }, h("li", {}, h("a", { href: NOUVELLE_CLE, target: "_blank", rel: "noopener" }, "Ouvrir la page de création sur GitHub"), ", déjà remplie."),
-        h("li", {}, "Dans « Repository access », choisir ", h("b", {}, "Only select repositories"), ", puis ", h("b", {}, "thecosmicats.github.io"), "."), h("li", {}, "Cliquer sur ", h("b", {}, "Generate token"), " et copier la clé."), h("li", {}, "La coller ici.")),
-      h("form", { onsubmit: (x) => { x.preventDefault(); $(".fen-pied .plein", d).click(); } }, h("input", { type: "text", name: "username", autocomplete: "username", value: "Site The Cosmicats", class: "invisible", tabindex: -1, "aria-hidden": "true" }), h("label", { class: "champ", for: "cle" }, h("span", {}, "Clé du site"), e)),
-      h("label", { class: "coche", for: "dur-cle" }, durable, h("span", {}, "Rester connecté sur cet appareil", h("small", {}, "À décocher sur un ordinateur partagé. Traitez cette clé comme un mot de passe."))),
-    ], "Connecter", async () => {
-      if (!s.cle) throw new Error("Collez d'abord la clé.");
-      CLE = s.cle; try { await verifierCle(); } catch (x) { CLE = null; throw x; }
-      stock.oublier("cosmicats-cle"); stock.ecrire("cosmicats-cle", CLE, durable.checked);
-      barre(); afficher(); message("Appareil connecté. Vous pouvez publier.");
-    });
+  /* ---------- Mot de passe ---------- */
+  /* acces.json contient la clé GitHub chiffrée ; null tant qu'aucun mot de passe n'a été choisi */
+  async function accesFrais() { try { return await (await api("/contents/admin/acces.json?ref=" + BRANCHE, { brut: true, anonyme: true })).json(); } catch (e) { if (e.code === 404) return null; throw e; } }
+  async function lireAcces() {
+    let r; try { r = await fetch("acces.json?" + Date.now(), { cache: "no-store" }); } catch { throw new Error("Connexion internet absente."); }
+    return r.ok ? r.json() : accesFrais();
+  }
+  function ecran(nom, intro, contenu, texteBouton, action) {
+    const ok = h("button", { class: "btn plein" }, texteBouton), err = h("p", { class: "refus", role: "alert", hidden: true });
+    const f = h("form", { class: "entree", onsubmit: async (e) => {
+      e.preventDefault(); if (ok.disabled) return; ok.disabled = true; ok.textContent = "Un instant…"; err.hidden = true;
+      try { await action(); } catch (x) { err.textContent = x.message; err.hidden = false; ok.disabled = false; ok.textContent = texteBouton; err.scrollIntoView({ block: "nearest" }); }
+    } }, h("p", { class: "marque" }, "The Cosmicats"), h("h1", {}, nom), intro && h("p", {}, intro), contenu, err, ok);
+    $("#messages").replaceChildren(); document.body.classList.remove("bloque"); document.body.classList.add("ferme"); $("#app").replaceChildren(f); scrollTo(0, 0); return f;
+  }
+  const compte = () => h("input", { type: "text", name: "username", autocomplete: "username", value: "Site The Cosmicats", class: "invisible", tabindex: -1, "aria-hidden": "true", readonly: true });
+  const rester = () => h("input", { type: "checkbox", id: "rester" });
+  const ligneRester = (e) => h("label", { class: "coche", for: "rester" }, e, h("span", {}, "Rester connecté sur cet appareil", h("small", {}, "À éviter sur un appareil partagé.")));
+  function retenir(durable) { stock.oublier("cosmicats-cle"); stock.ecrire("cosmicats-cle", CLE, durable); }
+
+  function ecranEntree(a) {
+    const e = h("input", { id: "mdp", type: "password", name: "password", autocomplete: "current-password", autocapitalize: "none" }), d = rester();
+    const voir = bouton("Afficher", () => { const v = e.type === "password"; e.type = v ? "text" : "password"; voir.textContent = v ? "Masquer" : "Afficher"; e.focus(); }, { class: "lien" });
+    ecran("Administration du site", null, [compte(), h("div", { class: "champ" }, h("label", { for: "mdp" }, "Mot de passe"), h("div", { class: "secret" }, e, voir)), ligneRester(d)], "Ouvrir", async () => {
+      if (!e.value.trim()) throw new Error("Entrez le mot de passe.");
+      let k = await A.dechiffrer(e.value, a);
+      if (!k) { /* le mot de passe vient peut-être de changer */ const b = await accesFrais().catch(() => null); if (b && b.cle !== a.cle) { a = b; k = await A.dechiffrer(e.value, a); } }
+      if (!k) throw new Error("Mot de passe incorrect.");
+      CLE = k; retenir(d.checked); await ouvrir();
+    }).append(h("p", { class: "oubli" }, bouton("Mot de passe oublié", () => ecranReglage("oubli", a), { class: "lien" })));
     e.focus();
   }
+
+  /* premiere : aucun mot de passe ; changer : depuis les réglages ; oubli ; expiree : la clé GitHub n'est plus valable */
+  const TEXTES = {
+    premiere: ["Protéger l'administration", "À faire une seule fois. Ensuite, le mot de passe suffit sur tous les appareils."],
+    changer: ["Changer le mot de passe", "L'ancien mot de passe ouvre l'ancienne clé GitHub. Il faut donc aussi une nouvelle clé."],
+    oubli: ["Nouveau mot de passe", "Le mot de passe ne peut pas être retrouvé. Avec votre compte GitHub, vous pouvez en choisir un autre."],
+    expiree: ["Renouveler la clé", "La clé GitHub du site a expiré ou a été supprimée. Créez-en une nouvelle. Vous pouvez garder le même mot de passe."],
+  };
+  function ecranReglage(cas, a) {
+    const connue = cas === "premiere" ? CLE : null, d = rester();
+    const k = h("input", { id: "cle", class: "masque", type: "text", autocomplete: "off", autocapitalize: "none", spellcheck: "false", placeholder: "github_pat_…" });
+    const m = h("input", { id: "nouveau", type: "text", name: "password", autocomplete: "new-password", autocapitalize: "none", spellcheck: "false", value: cas === "expiree" ? "" : A.proposer() });
+    const copier = bouton("Copier", async () => { try { await navigator.clipboard.writeText(m.value); copier.textContent = "Copié"; setTimeout(() => { copier.textContent = "Copier"; }, 2000); } catch { m.select(); } });
+    const f = ecran(...TEXTES[cas], [
+      !connue && h("section", {}, h("h2", {}, "Clé GitHub"), h("ol", { class: "etapes" }, h("li", {}, h("a", { href: NOUVELLE_CLE, target: "_blank", rel: "noopener" }, "Ouvrir la page de création sur GitHub"), ", déjà remplie."),
+        h("li", {}, "Dans « Repository access », choisir ", h("b", {}, "Only select repositories"), ", puis ", h("b", {}, "thecosmicats.github.io"), "."), h("li", {}, "Cliquer sur ", h("b", {}, "Generate token"), ", copier la clé et la coller ici.")),
+        h("label", { class: "champ", for: "cle" }, h("span", {}, "Clé"), k)),
+      h("section", {}, h("h2", {}, "Mot de passe"), h("label", { class: "champ", for: "nouveau" }, h("span", {}, "Mot de passe de l'administration"), m, h("small", {}, "Gardez celui-ci ou écrivez le vôtre, d'au moins 14 caractères. Notez-le avant de continuer.")),
+        h("div", { class: "actions" }, copier, bouton("En proposer un autre", () => { m.value = A.proposer(); }))), ligneRester(d),
+    ], cas === "premiere" ? "Activer le mot de passe" : "Enregistrer", async () => {
+      const cle = connue || k.value.trim(), avant = CLE;
+      if (!cle) throw new Error("Collez d'abord la clé GitHub.");
+      if (!/^github_pat_\w+$/.test(cle)) throw new Error("Ce n'est pas la bonne clé. Elle doit commencer par « github_pat_ » : passez par le lien ci-dessus.");
+      const faible = A.faiblesse(m.value); if (faible) throw new Error(faible);
+      CLE = cle;
+      try { await verifierCle(); await ecrireAcces(await A.chiffrer(m.value, cle)); }
+      catch (x) { CLE = avant; if (connue && x.code === 401) { stock.oublier("cosmicats-cle"); CLE = null; ecranReglage("premiere"); return message("La clé enregistrée sur cet appareil n'est plus valable.", null, null, true); } throw x; }
+      retenir(d.checked); await ouvrir();
+      if (cas === "premiere") message("Mot de passe activé.");
+      else { const w = fenetre("Dernière étape", [h("p", {}, "Supprimez l'ancienne clé sur GitHub, si elle y est encore. Tant qu'elle existe, l'ancien mot de passe peut encore servir."), h("p", {}, h("a", { href: MES_CLES, target: "_blank", rel: "noopener" }, "Voir mes clés sur GitHub"))], "C'est fait", async () => {}); w.classList.add("simple"); }
+    });
+    if (cas === "changer" || cas === "oubli") f.append(h("p", { class: "oubli" }, bouton("Revenir", () => (cas === "oubli" ? ecranEntree(a) : ouvrir().catch(panne)), { class: "lien" })));
+  }
+  async function ecrireAcces(x) {
+    const tete = (await api("/git/ref/heads/" + BRANCHE)).object.sha, parent = await api("/git/commits/" + tete);
+    const t = await api("/git/trees", { methode: "POST", corps: { base_tree: parent.tree.sha, tree: [{ path: "admin/acces.json", mode: "100644", type: "blob", content: JSON.stringify(x, null, 2) + "\n" }] } });
+    const k = await api("/git/commits", { methode: "POST", corps: { message: "Administration : mot de passe", tree: t.sha, parents: [tete] } });
+    await api("/git/refs/heads/" + BRANCHE, { methode: "PATCH", corps: { sha: k.sha, force: false } });
+  }
+  async function quitter() { await sauver(); stock.oublier("cosmicats-cle"); location.reload(); }
 
   /* ---------- Vérifications et publication ---------- */
   function problemes() {
@@ -305,7 +360,7 @@
   let enCours = false;
   async function publier(forcer) {
     if (enCours) return;
-    if (!CLE) return connexion();
+    if (!CLE) return quitter();
     const p = problemes(); if (p.length) { onglet = p[0][0]; if (p[0][0] === "dates") ouvert = C.concerts.find((x) => !x.date || !x.lieu.trim()) || ouvert; afficher(); return message(p[0][1], null, null, true); }
     enCours = true; const quoi = changees(); etape("Enregistrement sur GitHub…");
     try {
@@ -400,25 +455,34 @@
   }
 
   async function demarrer() {
-    const vu = stock.lire("cosmicats-cle"); if (vu) CLE = vu;
+    CLE = stock.lire("cosmicats-cle");
+    const a = await lireAcces();
+    if (!a) return ecranReglage("premiere");
+    return CLE ? ouvrir() : ecranEntree(a);
+  }
+  let pret = false;
+  async function ouvrir() {
     let contenu;
     try {
       /* la version sur GitHub est plus fraîche que celle du site, mise en cache quelques minutes */
       TETE = (await api("/git/ref/heads/" + BRANCHE)).object.sha; contenu = await (await api("/contents/contenu.json?ref=" + TETE, { brut: true })).json();
     } catch (e) {
-      if (e.code === 401 && CLE) { CLE = null; stock.oublier("cosmicats-cle"); message("La clé de cet appareil a expiré. Reconnectez-vous pour publier.", null, null, true); }
+      if (e.code === 401) { CLE = null; stock.oublier("cosmicats-cle"); return ecranReglage("expiree"); }
       TETE = null; contenu = await (await fetch("../contenu.json?" + Date.now(), { cache: "no-store" })).json();
     }
+    FICHIERS.clear(); document.body.classList.remove("ferme");
     BASE = contenu; C = clone(contenu);
     const demande = location.hash.slice(1); if (ONGLETS.some(([k]) => k === demande)) onglet = demande;
     $("#app").replaceChildren(
-      h("header", {}, h("h1", {}, "The Cosmicats", h("span", {}, "Administration du site")), h("nav", { "aria-label": "Rubriques" }, ONGLETS.map(([k, n]) => h("button", { type: "button", "data-onglet": k, onclick: () => aller(k) }, n)))),
+      h("header", {}, h("div", { class: "haut" }, h("h1", {}, "The Cosmicats", h("span", {}, "Administration")), bouton("Se déconnecter", quitter, { class: "lien" })), h("nav", { "aria-label": "Rubriques" }, ONGLETS.map(([k, n]) => h("button", { type: "button", "data-onglet": k, onclick: () => aller(k) }, n)))),
       h("main", { id: "vue" }), h("aside", { class: "apercu", "aria-label": "Aperçu" }, bouton("Fermer l'aperçu", fermerApercu, { class: "btn fermer-apercu", hidden: true }), blocApercu()),
       h("div", { class: "barre" }, h("div", { id: "etat" }), h("div", { class: "barre-actions" }, bouton("Tout annuler", toutAnnuler, { id: "annuler", class: "lien", hidden: true }), bouton("Aperçu", apercuPlein, { class: "btn voir-apercu" }), bouton("Publier", () => publier(), { id: "publier", class: "btn or" }))));
-    afficher(); apercu(); addEventListener("resize", cadrer);
+    afficher(); apercu();
+    if (!pret) { pret = true; addEventListener("resize", cadrer);
     addEventListener("beforeunload", (e) => { if (enCours) e.preventDefault(); });
-    addEventListener("keydown", (e) => { if (e.key === "Escape" && $(".apercu.plein")) fermerApercu(); });
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && $(".apercu.plein")) fermerApercu(); }); }
 
+    if (FIN_CLE && FIN_CLE - Date.now() < 30 * 864e5) message("La clé GitHub expire le " + FIN_CLE.toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) + ".", () => ecranReglage("changer"), "La renouveler");
     const b = await brouillon("lire");
     if (b && b.contenu && sansVersion(b.contenu) !== sansVersion(BASE)) {
       const prendre = () => { C = b.contenu; FICHIERS.clear(); for (const [p, f] of b.fichiers || []) ajouterFichier(p, f); change(); afficher(); };
@@ -426,5 +490,6 @@
       else message("Un brouillon du " + new Date(b.quand).toLocaleDateString("fr-FR") + " existe, mais le site a changé depuis.", prendre, "Le reprendre");
     }
   }
-  demarrer().catch((e) => { $("#app").replaceChildren(h("p", { class: "attente" }, "Le contenu du site n'a pas pu être chargé. Vérifiez votre connexion, puis rechargez la page.")); console.error(e); });
+  const panne = (e) => { $("#app").replaceChildren(h("p", { class: "attente" }, "Le contenu du site n'a pas pu être chargé. Vérifiez votre connexion, puis rechargez la page.")); console.error(e); };
+  demarrer().catch(panne);
 })();

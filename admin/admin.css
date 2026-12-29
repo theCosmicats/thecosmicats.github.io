@@ -16,13 +16,34 @@ a{color:var(--violet)}
 
 /* En-tête et rubriques */
 #app>header{position:sticky;top:0;z-index:5;background:var(--nuit);color:#fff;padding-top:env(safe-area-inset-top,0px)}
-#app h1{display:flex;align-items:baseline;gap:10px;padding:12px var(--d) 2px var(--g);font-size:19px;letter-spacing:-.02em}
-#app h1 span{font-size:14px;font-weight:400;letter-spacing:0;color:#c9c8e6}
+.haut{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px calc(var(--d) - 8px) 0 var(--g)}
+.haut h1{display:flex;align-items:baseline;gap:10px;white-space:nowrap;font-size:19px;letter-spacing:-.02em}
+.haut .lien{flex:none;font-size:14px;font-weight:400;color:#c9c8e6}
+.haut .lien:focus-visible{outline-color:var(--or)}
+.haut h1 span{font-size:14px;font-weight:400;letter-spacing:0;color:#c9c8e6}
 #app nav{display:flex;overflow-x:auto;scrollbar-width:none;padding:0 calc(var(--d) - 10px) 0 calc(var(--g) - 10px)}
 #app nav::-webkit-scrollbar{display:none}
 #app nav button{flex:none;min-height:46px;padding:0 10px;border:0;border-bottom:3px solid transparent;background:none;color:#c9c8e6;cursor:pointer;white-space:nowrap}
 #app nav button[aria-current]{border-color:var(--or);color:#fff;font-weight:600}
 #app nav button:focus-visible{outline-color:var(--or);outline-offset:-3px}
+
+/* Mot de passe */
+body.ferme{padding-bottom:0;background:var(--nuit)}
+.entree{display:grid;gap:18px;width:min(480px,calc(100% - 32px));margin:max(24px,8vh) auto 40px;padding:26px;border-radius:6px;background:#fff}
+.entree h1{font-size:25px;font-weight:600;line-height:1.2;letter-spacing:-.02em}
+.entree .marque{margin-bottom:-14px;color:var(--gris)}
+.entree h2{font-size:18px}
+.entree section{display:grid;gap:12px;padding-top:18px;border-top:1px solid var(--trait)}
+.entree>.btn{min-height:50px}
+.entree .coche{padding:0}
+.champ label{font-size:14px}
+.secret{position:relative}
+.secret input{padding-right:104px}
+.secret .lien{position:absolute;right:4px;top:1px;color:var(--violet)}
+.masque{-webkit-text-security:disc}
+.refus{padding:12px 14px;border-radius:3px;background:var(--rouge);color:#fff}
+.oubli{text-align:center;margin:-6px 0 -10px}
+.simple .fen-pied .btn:not(.plein){display:none}
 
 /* Contenu */
 main{padding:22px var(--d) 40px var(--g);max-width:820px}
@@ -149,6 +170,8 @@ dialog #messages{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto}
   #etat{flex:1 1 100%}
   #etat b,#etat>span:not(.tourne){display:inline}
   #etat b+span::before{content:" : "}
+  #etat a{margin-left:6px}
+  .haut h1 span{display:none}
   .barre-actions{flex:1}
   .barre-actions .btn{flex:1}
   .rang{flex-wrap:wrap}
@@ -163,10 +186,13 @@ dialog #messages{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto}
   .rang>.ordre{margin-left:auto}
 }
 @media(min-width:1100px){
-  #app{display:grid;grid-template-columns:210px minmax(0,1fr) minmax(360px,30vw)}
+  body:not(.ferme) #app{display:grid;grid-template-columns:210px minmax(0,1fr) minmax(360px,30vw)}
   #app>header{height:100vh;padding-top:8px}
-  #app h1{display:block;padding:16px 20px 18px;font-size:22px}
-  #app h1 span{display:block}
+  #app>header{display:flex;flex-direction:column}
+  .haut{display:contents}
+  .haut h1{display:block;padding:16px 20px 18px;font-size:22px}
+  .haut h1 span{display:block}
+  .haut .lien{order:2;margin:auto 0 18px;padding:0 24px;text-align:left}
   #app nav{flex-direction:column;padding:0}
   #app nav button{padding:0 20px;border-bottom:0;border-left:4px solid transparent;text-align:left}
   main{padding:30px 34px 60px}
