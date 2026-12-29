@@ -34,10 +34,10 @@ window.demarrer = (D, partage) => {
   };
 
   /* ---------- État ---------- */
-  const graine = () => ({ v: 1, pistes: copie(D.pistes), concerts: copie(D.concerts), contacts: copie(D.contacts), ajoutes: [], morceaux: copie(D.morceaux || []), setlists: copie(D.setlists || []), perso: {}, aide: true });
+  const graine = () => Etat.completer({ v: 1, pistes: copie(D.pistes), concerts: copie(D.concerts), contacts: copie(D.contacts), ajoutes: [], morceaux: copie(D.morceaux || []), setlists: copie(D.setlists || []), perso: {}, aide: true }, D);
   const valide = j => j && j.v === 1 && ['pistes', 'concerts', 'contacts', 'ajoutes'].every(k => Array.isArray(j[k])) && j.perso && typeof j.perso === 'object';
   let E = partage ? partage.etat : (() => { try { const j = JSON.parse(localStorage.getItem(CLE)); if (valide(j)) return Etat.completer(j, D); } catch {} return graine(); })();
-  let R = null; // répertoire et setlists, voir repertoire.js
+  let R = null, C = null; // répertoire et setlists, voir repertoire.js ; calendrier, voir agenda.js
   const F = { types: new Set(), coeur: false, styles: new Set(), actifs: false, neufs: false };
   const vue = { partie: 'dates', onglet: location.hash === '#pistes' ? 'pistes' : 'carte', typePiste: '*', q: null, sel: '', max: 60 };
   let idx = new Map();
@@ -66,7 +66,7 @@ window.demarrer = (D, partage) => {
   const kmTxt = l => { const k = km(l); return k === Infinity ? '' : k < 1 ? 'moins de 1 km' : `${Math.round(k)} km`; };
   const perso = id => E.perso[id] || (E.perso[id] = {});
   const pisteDe = id => id && E.pistes.find(p => p.lieu === id && p.etape !== 'refused');
-  const joue = l => (E.perso[l.id] || {}).joue ?? E.concerts.some(c => c.lieu === l.id && c.date < auj());
+  const joue = l => (E.perso[l.id] || {}).joue ?? E.concerts.some(c => c.lieu === l.id && c.date < auj() && !c.statut);
   const etat = l => joue(l) ? 'joue' : pisteDe(l.id) ? 'piste' : 'neuf';
   const coeur = l => l.acces ? !['pro', 'candidature', 'location'].includes(l.acces) : !['festival', 'salle-fetes'].includes(l.type);
   const passe = (l, sauf) => {
@@ -119,15 +119,16 @@ window.demarrer = (D, partage) => {
   function peindre() {
     const act = E.pistes.filter(active), tard = act.filter(enRetard), foc = document.activeElement;
     const repere = foc && foc.dataset && foc.dataset.a ? [foc.dataset.a, foc.dataset.id || ''] : null, dansF = foc && foc.closest('.feuille');
-    for (const p of ['dates', 'repertoire', 'setlists', 'setlist']) $('#s-' + p).hidden = vue.partie !== p;
+    for (const p of ['dates', 'agenda', 'repertoire', 'setlists', 'setlist']) $('#s-' + p).hidden = vue.partie !== p;
     $$('.parties a').forEach(a => { if (a.dataset.partie.startsWith(vue.partie)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    document.title = `${vue.partie === 'dates' ? 'Trouver des dates' : R.titre(vue.partie)} · ${G.nom}`;
+    document.title = `${vue.partie === 'dates' ? 'Trouver des dates' : vue.partie === 'agenda' ? 'Calendrier' : R.titre(vue.partie)} · ${G.nom}`;
     $('#bulle').hidden = !E.aide;
     $('#n-pistes').textContent = act.length;
     $('#retards').hidden = !(vue.onglet === 'pistes' && tard.length);
     $('#retards').textContent = tard.length > 1 ? `${tard.length} relances en retard` : '1 relance en retard';
     for (const o of ['carte', 'pistes']) { $('#o-' + o).setAttribute('aria-selected', vue.onglet === o); $('#o-' + o).tabIndex = vue.onglet === o ? 0 : -1; $('#p-' + o).hidden = vue.onglet !== o; }
-    if (vue.partie !== 'dates') R.peindre(vue.partie); else if (vue.onglet === 'carte') { peindreFiltres(); dessiner(); } else peindrePistes(act, tard);
+    const att = C.attente(); $('#n-agenda').textContent = att || ''; $('#n-agenda').title = att ? `${att} sans réponse de ta part` : '';
+    if (vue.partie === 'agenda') C.peindre($('#s-agenda')); else if (vue.partie !== 'dates') R.peindre(vue.partie); else if (vue.onglet === 'carte') { peindreFiltres(); dessiner(); } else peindrePistes(act, tard);
     pile.forEach(remplir);
     if (repere && !document.contains(foc)) {
       const zone = dansF && pile.length ? pile[pile.length - 1].el : document;
@@ -360,7 +361,7 @@ placer(t);
     const p = id ? pisteDe(id) || E.pistes.find(x => x.lieu === id) : piste(pid); if (!id && !p) return null;
     if (!id && p.lieu) id = p.lieu;
     const l = id ? idx.get(id) : { id: '', nom: p.nom, ville: p.ville, type: p.type }; if (!l) return null;
-    const x = (id && E.perso[id]) || {}, c = coords(l, p), cs = id ? E.contacts.filter(k => k.lieux.includes(id)) : [], conc = id ? E.concerts.filter(k => k.lieu === id).sort((a, b) => b.date.localeCompare(a.date)) : [];
+    const x = (id && E.perso[id]) || {}, c = coords(l, p), cs = id ? E.contacts.filter(k => k.lieux.includes(id)) : [], conc = id ? E.concerts.filter(k => k.lieu === id && k.statut !== 'annule').sort((a, b) => b.date.localeCompare(a.date)) : [];
     const d = p && dernierEch(p), concertP = p && p.etape === 'confirmed' && E.concerts.find(k => k.id === p.concert);
     const bloc = p ? `<div class="bloc"><div class="ligne-h"><p class="sur">Ta piste</p><button class="voir petit" type="button" data-a="echanges" data-id="${p.id}">${p.histo.length ? pl(p.histo.length, 'échange') : 'Échanges'} ${ico('droite', 15)}</button></div>
         <div class="actions"><button class="puce on" type="button" data-a="etape" data-id="${p.id}" aria-haspopup="menu">${ETAPES[p.etape]}${ico('bas', 16)}</button>
@@ -434,7 +435,7 @@ placer(t);
       pied: `<div class="actions" style="margin:0"><button class="btn" type="button" data-a="copier-mail" data-id="${p.id}">Copier</button><button class="btn or" style="flex:1" type="submit" form="f-mail">Ouvrir dans Mail</button></div>` };
   } });
 
-  const fConfirmer = pid => ({ fixe: true, saisie: true, rendu: () => ({ sur: nomPiste(piste(pid)), titre: 'Confirmer la date', corps: `<p class="doux" style="margin-bottom:16px">Le concert est créé et la piste passe en « Confirmé ».</p><form id="f-conf" data-f="confirmer" data-id="${pid}"><label class="ch">Date du concert<input type="date" name="d" required></label><label class="ch">Heure (facultatif)<input type="time" name="h"></label></form>`, pied: '<button class="btn or large" type="submit" form="f-conf">Créer le concert</button>' }) });
+  const fConfirmer = pid => ({ fixe: true, saisie: true, rendu: () => ({ sur: nomPiste(piste(pid)), titre: 'Confirmer la date', corps: `<p class="doux" style="margin-bottom:16px">Le concert est créé et la piste passe en « Confirmé ».</p><form id="f-conf" data-f="confirmer" data-id="${pid}"><label class="ch">Date du concert<input type="date" name="d" required></label><p class="ag-deja petit" role="status"></p><label class="ch">Heure (facultatif)<input type="time" name="h"></label></form>`, pied: '<button class="btn or large" type="submit" form="f-conf">Créer le concert</button>' }), apres: el => C.surveiller(el) });
 
   const fClassees = e => ({ rendu: () => {
     const ps = E.pistes.filter(p => p.etape === e);
@@ -462,7 +463,7 @@ placer(t);
   const bascule = (s, v) => { s.has(v) ? s.delete(v) : s.add(v); };
   const telecharger = (nom, contenu, type) => { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([contenu], { type })); a.href = u; a.download = nom; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); };
   const ouvrirLieu = id => { const l = idx.get(id); if (!l) return; vue.sel = id; ouvrir(fFiche(id)); dessiner(); };
-  const onglet = o => { vue.onglet = o; try { history.replaceState(null, '', o === 'pistes' ? '#pistes' : '#'); } catch {} peindre(); if (o === 'carte') { monterCarte(); if (carte) carte.resize(); } };
+  const onglet = o => { vue.partie = 'dates'; vue.onglet = o; try { history.replaceState(null, '', o === 'pistes' ? '#pistes' : '#'); } catch {} peindre(); if (o === 'carte') { monterCarte(); if (carte) carte.resize(); } };
   const A = {
     onglet: b => onglet(b.dataset.id), compris: () => { E.aide = false; if (partage) partage.fermerAide(); maj(); }, fermer: () => fermer(), zoom: b => carte && carte.zoomTo(Math.round(carte.getZoom()) + +b.dataset.id, { duration: 300 }),
     'q-ouvrir': () => { vue.q = ''; peindreFiltres(); $('#q').focus(); }, 'q-fermer': () => { vue.q = null; peindreFiltres(); dessiner(); $('[data-a=q-ouvrir]').focus(); },
@@ -508,7 +509,7 @@ placer(t);
     'menu-donnees': b => {
       const exporter = () => telecharger(`trouver-des-dates-${auj()}.json`, JSON.stringify(E, null, 1), 'application/json');
       menu(b, partage ? partage.menu(exporter) : [
-        ['export', 'Exporter mes données', 'Pistes, concerts, répertoire, setlists', exporter],
+        ['export', 'Exporter mes données', 'Pistes, calendrier, répertoire, setlists', exporter],
         ['import', 'Importer une sauvegarde', '', () => $('#fichier').click()],
         ['retour', 'Revenir aux données de départ', `Récupérées le ${jour(D.le)}`, () => { const avant = E; E = graine(); maj(); toast('Données de départ rétablies', 'Annuler', () => { E = avant; maj(); }); }]]);
     }
@@ -547,10 +548,11 @@ placer(t);
 
   logo($('#blason')); $('#groupe-nom').textContent = G.nom; $('.barre .rond').innerHTML = ico('points', 20); $('#btn-nouvelle').innerHTML = `${ico('plus', 20)}<span>Nouvelle piste</span>`;
   R = window.Repertoire({ E: () => E, G, $, $$, esc, plat, uid, jour, auj, ouvrir, fermer, haute, menu, toast, defaire, peindre, coche, nom: partage ? partage.moi.nom : '' });
-  Object.assign(A, R.A); Object.assign(FORM, R.FORM);
+  C = window.Agenda({ $, $$, esc, ico, uid, plat, url, pl, iso, auj, jour, ouvrir, fermer, haute, menu, toast, defaire, telecharger, coche, etat: () => E, lieux: () => idx, coords, telHref, G, moi: partage ? partage.moi.nom : 'Moi', partage });
+  Object.assign(A, R.A, C.A); Object.assign(FORM, R.FORM, C.FORM);
   const aller = () => {
     const h = location.hash;
-    vue.partie = h === '#repertoire' ? 'repertoire' : h === '#setlists' ? 'setlists' : h.startsWith('#setlist-') ? 'setlist' : 'dates';
+    vue.partie = h === '#agenda' ? 'agenda' : h === '#repertoire' ? 'repertoire' : h === '#setlists' ? 'setlists' : h.startsWith('#setlist-') ? 'setlist' : 'dates';
     if (vue.partie === 'dates') vue.onglet = h === '#pistes' ? 'pistes' : 'carte';
     while (pile.length) fermer(); fermerMenu(); R.aller(h); peindre(); scrollTo(0, 0);
     if (vue.partie === 'dates' && vue.onglet === 'carte') { monterCarte(); if (carte) carte.resize(); }

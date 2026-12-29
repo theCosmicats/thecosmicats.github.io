@@ -11,13 +11,14 @@
 <link rel="icon" href="../../images/icone.png">
 <link rel="apple-touch-icon" href="../../images/icone-iphone.png">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
-<link rel="stylesheet" href="style.css?v=832f4c2b">
+<link rel="stylesheet" href="style.css?v=958feb25">
 </head>
 <body>
 <header class="barre">
   <div class="groupe"><span class="blason" id="blason"></span><span id="groupe-nom"></span></div>
   <nav class="parties" aria-label="Rubriques">
     <a href="#" data-partie="dates">Dates</a>
+    <a href="#agenda" data-partie="agenda">Calendrier<small id="n-agenda"></small></a>
     <a href="#repertoire" data-partie="repertoire">Répertoire</a>
     <a href="#setlists" data-partie="setlists">Setlists</a>
   </nav>
@@ -56,6 +57,7 @@
   </section>
   <section id="p-pistes" role="tabpanel" aria-labelledby="o-pistes" hidden></section>
 </div>
+<div id="s-agenda" hidden></div>
 <div id="s-repertoire" hidden></div>
 <div id="s-setlists" hidden></div>
 <div id="s-setlist" hidden></div>
@@ -65,11 +67,12 @@
 <input type="file" id="fichier" accept="application/json,.json" hidden>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
 <script src="icones.js?v=47ad3308"></script>
-<script src="etat.js?v=d4f276af"></script>
+<script src="etat.js?v=f269f666"></script>
 <script src="repertoire.js?v=b31713ba"></script>
-<script src="app.js?v=38d1a35e"></script>
+<script src="agenda.js?v=c8f3ba63"></script>
+<script src="app.js?v=b3be8831"></script>
 <script src="../acces.js?v=2"></script>
-<script src="depot.js?v=66bc28ff"></script>
-<script src="partage.js?v=330ece8b"></script>
+<script src="depot.js?v=ac03776e"></script>
+<script src="partage.js?v=d831bfd3"></script>
 </body>
 </html>

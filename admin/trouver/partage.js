@@ -140,11 +140,11 @@
     const quitter = envoyerPuis(async () => { await api('deconnexion', {}); location.replace(location.pathname); });
 
     window.demarrer({ groupe: d.groupe, lieux: d.lieux, le: d.le }, {
-      etat, moi, pousser,
+      etat, moi, pousser, membres: () => membres.map(m => m.nom),
       fermerAide: () => { try { localStorage.setItem('tdd/aide', '0'); } catch {} },
       menu: telecharger => api.changer ? [
         ['qui', `Tu es ${moi.nom}`, 'Changer de personne', envoyerPuis(api.changer)],
-        ['export', 'Exporter les données', 'Pistes, concerts, répertoire, setlists', telecharger],
+        ['export', 'Exporter les données', 'Pistes, calendrier, répertoire, setlists', telecharger],
         ['asso', 'Administration du site', '', () => { location.href = '../'; }],
         ['retour', 'Se déconnecter', "Aussi de l'administration", quitter]] : [
         ['asso', 'Le groupe', `Connecté : ${moi.nom}`, tenter(async () => { outils.ouvrir(fMembres()); membres = (await api('membres')).membres; outils.peindre(); })],

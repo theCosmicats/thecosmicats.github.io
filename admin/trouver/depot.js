@@ -78,7 +78,7 @@
       if (refuses.length === modifs.length) return reponse(avant, refuses);
       s.n = courant.n + 1;
       try {
-        const r = await ecrire('suivi.json', s, `Pistes : ${stock.lire(MOI) || 'le groupe'}`, courant.sha);
+        const r = await ecrire('suivi.json', s, `Suivi : ${stock.lire(MOI) || 'le groupe'}`, courant.sha);
         courant = { sha: r.json.content.sha, etag: null, n: s.n, s };
         return reponse(avant, refuses);
       } catch (e) {

@@ -2,7 +2,7 @@
    Sert à l'annulation, et à la synchronisation dans la version du groupe. */
 (() => {
   'use strict';
-  const COLS = ['pistes', 'concerts', 'contacts', 'ajoutes', 'morceaux', 'setlists'];
+  const COLS = ['pistes', 'concerts', 'contacts', 'ajoutes', 'morceaux', 'setlists', 'agenda', 'series', 'absences'];
   const LISTES = { pistes: 'histo', setlists: 'items' }; // listes comparées ligne par ligne : deux membres peuvent y ajouter en même temps
   const copie = x => JSON.parse(JSON.stringify(x));
   const trie = (_, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(k => [k, x[k]])) : x;
@@ -58,8 +58,8 @@
     if (pareil(l[i], val)) return false;
     Object.keys(l[i]).forEach(k => k in val || delete l[i][k]); Object.assign(l[i], copie(val)); return true;
   }
-  const vide = () => ({ v: 1, pistes: [], concerts: [], contacts: [], ajoutes: [], morceaux: [], setlists: [], perso: {}, aide: true });
-  /* Un état écrit avant l'ajout du répertoire n'a pas ces listes. */
+  const vide = () => completer({ v: 1, perso: {}, aide: true });
+  /* Un état écrit avant l'ajout du répertoire ou du calendrier n'a pas ces listes. */
   const completer = (e, d) => { for (const c of COLS) if (!Array.isArray(e[c])) e[c] = copie((d && d[c]) || []); return e; };
   window.Etat = { ecart, appliquer, poser, vide, copie, completer, COLS };
 })();

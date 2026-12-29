@@ -275,6 +275,63 @@ button.vig:hover { background: var(--or); color: var(--nuit); }
 .ecoute main { padding-bottom: 110px; } .ecoute #toasts { bottom: 84px; }
 #impression { display: none; }
 
+/* ---------- Calendrier ---------- */
+.parties small { margin-left: 5px; font-size: 13px; font-weight: 600; color: var(--or); }
+.ag-duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 24px; align-items: start; }
+.ag-tete { display: flex; align-items: center; gap: 8px; min-height: 46px; margin-bottom: 10px; }
+.ag-tete h2 { margin-right: auto; }
+.ag-avant svg { transform: rotate(180deg); }
+.ag-noms, .ag-grille { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.ag-noms span { padding: 4px 8px; font-size: 13.5px; color: var(--encre3); }
+.ag-jour { display: flex; flex-direction: column; gap: 3px; min-height: 104px; padding: 6px; background: var(--prune); overflow: hidden; min-width: 0; }
+.ag-jour:hover { background: var(--s3); }
+.ag-jour.hors { background: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
+.ag-jour.hors .ag-n { color: var(--encre3); }
+.ag-n { font-size: 14px; font-weight: 600; min-width: 24px; height: 24px; display: inline-grid; place-items: center; align-self: flex-start; }
+.ag-jour.auj .ag-n { background: #fff; color: var(--nuit); border-radius: 50%; }
+.ag-evt { display: block; width: 100%; padding: 2px 6px; border-radius: 2px; font-size: 13px; font-weight: 600; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--violet); color: #fff; }
+.ag-evt small { font-size: 12px; font-weight: 500; }
+.ag-evt.concert { background: var(--or); color: var(--nuit); }
+.ag-evt.evt { background: var(--lilas); color: var(--nuit); }
+.ag-evt.option { background: none; box-shadow: inset 0 0 0 1.5px var(--or); color: var(--or); }
+.ag-evt.annule { background: none; box-shadow: none; color: var(--encre3); text-decoration: line-through; }
+.ag-plus { font-size: 12.5px; color: var(--encre2); padding-left: 6px; }
+.ag-abs { margin-top: auto; font-size: 12px; color: var(--rouge); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.ag-suite { background: var(--prune); padding: 18px; border-radius: 2px; }
+.ag-suite h2 { margin-bottom: 8px; }
+.ag-suite h2 + .rang { border-top: 0; }
+.ag-date { text-align: center; font-size: 13px; line-height: 1.2; color: var(--encre2); }
+.ag-date b { font-size: 21px !important; color: var(--encre); }
+.ag-rang.concert .ag-date b { color: var(--or); }
+.ag-rang.annule > span:nth-child(2) b { text-decoration: line-through; color: var(--encre3); }
+.ag-attend { color: var(--or) !important; }
+.rang i.danger { color: var(--rouge); }
+.ag-quand { font-size: 19px; font-weight: 600; line-height: 1.35; }
+.ag-statut { display: inline-block; margin-top: 10px; padding: 3px 10px; font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--or); color: var(--or); }
+.ag-statut.annule { box-shadow: inset 0 0 0 1.5px var(--rouge); color: var(--rouge); }
+.ag-alerte { margin-top: 12px; padding: 10px 14px; background: var(--rouge-fond); font-weight: 600; }
+.ag-sec { margin: 26px 0 6px; }
+.ag-sec h3, h3.ag-sec { font-size: 18px; font-weight: 600; }
+.ag-rep { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 18px; }
+.btn.non { background: var(--rouge); color: var(--nuit); }
+.ag-ligne { display: grid; grid-template-columns: 124px 1fr; gap: 12px; padding: 6px 0; overflow-wrap: anywhere; }
+.ag-ligne > span { color: var(--encre3); }
+.ag-ligne b { font-weight: 600; }
+.ag-pre { white-space: pre-wrap; }
+.rg.ag-etape { min-height: 44px; padding: 5px 0; gap: 12px; }
+.ag-h { width: 74px; flex: none; font-variant-numeric: tabular-nums; }
+.ag-deja:empty, .ag-apercu:empty { display: none; }
+.ag-deja { margin: -8px 0 18px; color: #ffd9d2; }
+
+@media (max-width: 860px) { .ag-duo { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .ag-jour { min-height: 62px; padding: 4px; align-items: center; }
+  .ag-n { align-self: center; }
+  .ag-noms span { text-align: center; padding: 4px 0; }
+  .ag-evt { height: 5px; padding: 0; font-size: 0; } .ag-evt small { font-size: 0; } .ag-evt.annule { background: var(--encre3); opacity: .5; }
+  .ag-plus { display: none; } .ag-abs { width: 6px; height: 6px; border-radius: 50%; background: var(--rouge); font-size: 0; }
+}
+
 @keyframes fondu { from { opacity: 0; } }
 @keyframes entre { from { transform: translateX(40px); opacity: 0; } }
 @keyframes monte { from { transform: translateY(14px); opacity: 0; } }
