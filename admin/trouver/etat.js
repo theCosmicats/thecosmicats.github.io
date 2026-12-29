@@ -2,7 +2,9 @@
    Sert à l'annulation, et à la synchronisation dans la version du groupe. */
 (() => {
   'use strict';
-  const COLS = ['pistes', 'concerts', 'contacts', 'ajoutes'];
+  const BASE = ['pistes', 'concerts', 'contacts', 'ajoutes'], PLUS = ['agenda', 'series', 'absences'], COLS = [...BASE, ...PLUS];
+  /* Les listes venues après coup manquent dans les données plus anciennes. */
+  const completer = e => { PLUS.forEach(c => { if (!Array.isArray(e[c])) e[c] = []; }); return e; };
   const copie = x => JSON.parse(JSON.stringify(x));
   const trie = (_, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(k => [k, x[k]])) : x;
   const pareil = (a, b) => a === b || JSON.stringify(a, trie) === JSON.stringify(b, trie); // l'ordre des clés ne compte pas
@@ -57,6 +59,6 @@
     if (pareil(l[i], val)) return false;
     Object.keys(l[i]).forEach(k => k in val || delete l[i][k]); Object.assign(l[i], copie(val)); return true;
   }
-  const vide = () => ({ v: 1, pistes: [], concerts: [], contacts: [], ajoutes: [], perso: {}, aide: true });
-  window.Etat = { ecart, appliquer, poser, vide, copie };
+  const vide = () => completer({ v: 1, pistes: [], concerts: [], contacts: [], ajoutes: [], perso: {}, aide: true });
+  window.Etat = { BASE, PLUS, COLS, completer, ecart, appliquer, poser, vide, copie };
 })();

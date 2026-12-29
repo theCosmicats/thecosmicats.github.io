@@ -73,7 +73,7 @@
         const lire = async i => { const t = await i.files[0].text(); try { return JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch { throw Object.assign(new Error("Ce fichier n'est pas celui de l'outil."), { code: 400 }); } };
         const d = await lire(f.donnees), s = f.suivi.files[0] ? await lire(f.suivi) : d;
         if (s !== d && s.v !== 1) throw Object.assign(new Error("Le second fichier n'est pas un export de l'outil."), { code: 400 });
-        const r = await api('remplir', { groupe: d.groupe, lieux: d.lieux, le: d.le, pistes: s.pistes, concerts: s.concerts, contacts: s.contacts, ajoutes: s.ajoutes || [], perso: s.perso || {} });
+        const r = await api('remplir', { groupe: d.groupe, lieux: d.lieux, le: d.le, pistes: s.pistes, concerts: s.concerts, contacts: s.contacts, ajoutes: s.ajoutes || [], ...Object.fromEntries(window.Etat.PLUS.map(c => [c, s[c] || []])), perso: s.perso || {} });
         if (r.ecartes.length) alert(`${r.ecartes.length} éléments n'ont pas pu être repris :\n${r.ecartes.join('\n')}`);
         await entrer();
       });
@@ -140,7 +140,7 @@
     const quitter = envoyerPuis(async () => { await api('deconnexion', {}); location.replace(location.pathname); });
 
     window.demarrer({ groupe: d.groupe, lieux: d.lieux, le: d.le }, {
-      etat, moi, pousser,
+      etat, moi, pousser, membres: () => membres.map(m => m.nom),
       fermerAide: () => { try { localStorage.setItem('tdd/aide', '0'); } catch {} },
       menu: telecharger => api.changer ? [
         ['qui', `Tu es ${moi.nom}`, 'Changer de personne', envoyerPuis(api.changer)],

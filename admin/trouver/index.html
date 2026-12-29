@@ -11,7 +11,7 @@
 <link rel="icon" href="../../images/icone.png">
 <link rel="apple-touch-icon" href="../../images/icone-iphone.png">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
-<link rel="stylesheet" href="style.css?v=db78efb6">
+<link rel="stylesheet" href="style.css?v=0ad290db">
 </head>
 <body>
 <header class="barre">
@@ -33,6 +33,7 @@
   <div class="onglets" role="tablist">
     <button type="button" role="tab" id="o-carte" aria-controls="p-carte" data-a="onglet" data-id="carte">Où jouer</button>
     <button type="button" role="tab" id="o-pistes" aria-controls="p-pistes" data-a="onglet" data-id="pistes">Mes pistes <small id="n-pistes"></small></button>
+    <button type="button" role="tab" id="o-agenda" aria-controls="p-agenda" data-a="onglet" data-id="agenda">Calendrier <small id="n-agenda"></small></button>
   </div>
   <section id="p-carte" role="tabpanel" aria-labelledby="o-carte">
     <div class="filtres" id="filtres"></div>
@@ -49,16 +50,18 @@
     </div>
   </section>
   <section id="p-pistes" role="tabpanel" aria-labelledby="o-pistes" hidden></section>
+  <section id="p-agenda" role="tabpanel" aria-labelledby="o-agenda" hidden></section>
 </main>
 <div id="feuilles"></div>
 <div id="toasts" role="status" aria-live="polite"></div>
 <input type="file" id="fichier" accept="application/json,.json" hidden>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
 <script src="icones.js?v=325c2623"></script>
-<script src="etat.js?v=1d4fb0bf"></script>
-<script src="app.js?v=e216faeb"></script>
+<script src="etat.js?v=c2141a79"></script>
+<script src="agenda.js?v=8b080fad"></script>
+<script src="app.js?v=22642f60"></script>
 <script src="../acces.js?v=2"></script>
-<script src="depot.js?v=83972742"></script>
-<script src="partage.js?v=f4a75b48"></script>
+<script src="depot.js?v=b573262a"></script>
+<script src="partage.js?v=a0de201a"></script>
 </body>
 </html>

@@ -34,11 +34,11 @@ window.demarrer = (D, partage) => {
   };
 
   /* ---------- État ---------- */
-  const graine = () => ({ v: 1, pistes: copie(D.pistes), concerts: copie(D.concerts), contacts: copie(D.contacts), ajoutes: [], perso: {}, aide: true });
-  const valide = j => j && j.v === 1 && ['pistes', 'concerts', 'contacts', 'ajoutes'].every(k => Array.isArray(j[k])) && j.perso && typeof j.perso === 'object';
+  const graine = () => ({ v: 1, pistes: copie(D.pistes), concerts: copie(D.concerts), contacts: copie(D.contacts), ajoutes: [], ...Object.fromEntries(Etat.PLUS.map(c => [c, copie(D[c] || [])])), perso: {}, aide: true });
+  const valide = j => j && j.v === 1 && Etat.BASE.every(k => Array.isArray(j[k])) && j.perso && typeof j.perso === 'object' && Etat.completer(j);
   let E = partage ? partage.etat : (() => { try { const j = JSON.parse(localStorage.getItem(CLE)); if (valide(j)) return j; } catch {} return graine(); })();
   const F = { types: new Set(), coeur: false, styles: new Set(), actifs: false, neufs: false };
-  const vue = { onglet: location.hash === '#pistes' ? 'pistes' : 'carte', typePiste: '*', q: null, sel: '', max: 60 };
+  const vue = { onglet: { '#pistes': 'pistes', '#agenda': 'agenda' }[location.hash] || 'carte', typePiste: '*', q: null, sel: '', max: 60 };
   let idx = new Map();
   const indexer = () => { idx = new Map([...D.lieux, ...E.ajoutes].map(l => [l.id, l])); };
   indexer();
@@ -65,7 +65,7 @@ window.demarrer = (D, partage) => {
   const kmTxt = l => { const k = km(l); return k === Infinity ? '' : k < 1 ? 'moins de 1 km' : `${Math.round(k)} km`; };
   const perso = id => E.perso[id] || (E.perso[id] = {});
   const pisteDe = id => id && E.pistes.find(p => p.lieu === id && p.etape !== 'refused');
-  const joue = l => (E.perso[l.id] || {}).joue ?? E.concerts.some(c => c.lieu === l.id && c.date < auj());
+  const joue = l => (E.perso[l.id] || {}).joue ?? E.concerts.some(c => c.lieu === l.id && c.date < auj() && !c.statut);
   const etat = l => joue(l) ? 'joue' : pisteDe(l.id) ? 'piste' : 'neuf';
   const coeur = l => l.acces ? !['pro', 'candidature', 'location'].includes(l.acces) : !['festival', 'salle-fetes'].includes(l.type);
   const passe = (l, sauf) => {
@@ -115,6 +115,7 @@ window.demarrer = (D, partage) => {
   };
 
   /* ---------- Rendu principal ---------- */
+  const ONGLETS = ['carte', 'pistes', 'agenda'];
   function peindre() {
     const act = E.pistes.filter(active), tard = act.filter(enRetard), foc = document.activeElement;
     const repere = foc && foc.dataset && foc.dataset.a ? [foc.dataset.a, foc.dataset.id || ''] : null, dansF = foc && foc.closest('.feuille');
@@ -122,8 +123,10 @@ window.demarrer = (D, partage) => {
     $('#n-pistes').textContent = act.length;
     $('#retards').hidden = !(vue.onglet === 'pistes' && tard.length);
     $('#retards').textContent = tard.length > 1 ? `${tard.length} relances en retard` : '1 relance en retard';
-    for (const o of ['carte', 'pistes']) { $('#o-' + o).setAttribute('aria-selected', vue.onglet === o); $('#o-' + o).tabIndex = vue.onglet === o ? 0 : -1; $('#p-' + o).hidden = vue.onglet !== o; }
-    if (vue.onglet === 'carte') { peindreFiltres(); dessiner(); } else peindrePistes(act, tard);
+    for (const o of ONGLETS) { $('#o-' + o).setAttribute('aria-selected', vue.onglet === o); $('#o-' + o).tabIndex = vue.onglet === o ? 0 : -1; $('#p-' + o).hidden = vue.onglet !== o; }
+    if (vue.onglet === 'carte') { peindreFiltres(); dessiner(); } else if (vue.onglet === 'pistes') peindrePistes(act, tard); else agenda.peindre($('#p-agenda'));
+    const att = agenda.attente(), cal = vue.onglet === 'agenda'; $('#n-agenda').textContent = att || ''; $('#n-agenda').title = att ? `${att} sans réponse de ta part` : '';
+    $('h1').textContent = cal ? 'Le calendrier' : 'Trouver des dates'; $('#btn-nouvelle').dataset.a = cal ? 'ag-ajouter' : 'nouvelle'; $('#btn-nouvelle span').textContent = cal ? 'Ajouter' : 'Nouvelle piste'; $('#bulle').hidden = !E.aide || cal;
     pile.forEach(remplir);
     if (repere && !document.contains(foc)) {
       const zone = dansF && pile.length ? pile[pile.length - 1].el : document;
@@ -356,7 +359,7 @@ placer(t);
     const p = id ? pisteDe(id) || E.pistes.find(x => x.lieu === id) : piste(pid); if (!id && !p) return null;
     if (!id && p.lieu) id = p.lieu;
     const l = id ? idx.get(id) : { id: '', nom: p.nom, ville: p.ville, type: p.type }; if (!l) return null;
-    const x = (id && E.perso[id]) || {}, c = coords(l, p), cs = id ? E.contacts.filter(k => k.lieux.includes(id)) : [], conc = id ? E.concerts.filter(k => k.lieu === id).sort((a, b) => b.date.localeCompare(a.date)) : [];
+    const x = (id && E.perso[id]) || {}, c = coords(l, p), cs = id ? E.contacts.filter(k => k.lieux.includes(id)) : [], conc = id ? E.concerts.filter(k => k.lieu === id && k.statut !== 'annule').sort((a, b) => b.date.localeCompare(a.date)) : [];
     const d = p && dernierEch(p), concertP = p && p.etape === 'confirmed' && E.concerts.find(k => k.id === p.concert);
     const bloc = p ? `<div class="bloc"><div class="ligne-h"><p class="sur">Ta piste</p><button class="voir petit" type="button" data-a="echanges" data-id="${p.id}">${p.histo.length ? pl(p.histo.length, 'échange') : 'Échanges'} ${ico('droite', 15)}</button></div>
         <div class="actions"><button class="puce on" type="button" data-a="etape" data-id="${p.id}" aria-haspopup="menu">${ETAPES[p.etape]}${ico('bas', 16)}</button>
@@ -430,7 +433,7 @@ placer(t);
       pied: `<div class="actions" style="margin:0"><button class="btn" type="button" data-a="copier-mail" data-id="${p.id}">Copier</button><button class="btn or" style="flex:1" type="submit" form="f-mail">Ouvrir dans Mail</button></div>` };
   } });
 
-  const fConfirmer = pid => ({ fixe: true, saisie: true, rendu: () => ({ sur: nomPiste(piste(pid)), titre: 'Confirmer la date', corps: `<p class="doux" style="margin-bottom:16px">Le concert est créé et la piste passe en « Confirmé ».</p><form id="f-conf" data-f="confirmer" data-id="${pid}"><label class="ch">Date du concert<input type="date" name="d" required></label><label class="ch">Heure (facultatif)<input type="time" name="h"></label></form>`, pied: '<button class="btn or large" type="submit" form="f-conf">Créer le concert</button>' }) });
+  const fConfirmer = pid => ({ fixe: true, saisie: true, rendu: () => ({ sur: nomPiste(piste(pid)), titre: 'Confirmer la date', corps: `<p class="doux" style="margin-bottom:16px">Le concert est créé et la piste passe en « Confirmé ».</p><form id="f-conf" data-f="confirmer" data-id="${pid}"><label class="ch">Date du concert<input type="date" name="d" required></label><p class="ag-deja petit" role="status"></p><label class="ch">Heure (facultatif)<input type="time" name="h"></label></form>`, pied: '<button class="btn or large" type="submit" form="f-conf">Créer le concert</button>' }), apres: el => agenda.surveiller(el) });
 
   const fClassees = e => ({ rendu: () => {
     const ps = E.pistes.filter(p => p.etape === e);
@@ -458,7 +461,7 @@ placer(t);
   const bascule = (s, v) => { s.has(v) ? s.delete(v) : s.add(v); };
   const telecharger = (nom, contenu, type) => { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([contenu], { type })); a.href = u; a.download = nom; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); };
   const ouvrirLieu = id => { const l = idx.get(id); if (!l) return; vue.sel = id; ouvrir(fFiche(id)); dessiner(); };
-  const onglet = o => { vue.onglet = o; try { history.replaceState(null, '', o === 'pistes' ? '#pistes' : '#'); } catch {} peindre(); if (o === 'carte') { monterCarte(); if (carte) carte.resize(); } };
+  const onglet = o => { vue.onglet = o; try { history.replaceState(null, '', o === 'carte' ? '#' : '#' + o); } catch {} peindre(); if (o === 'carte') { monterCarte(); if (carte) carte.resize(); } };
   const A = {
     onglet: b => onglet(b.dataset.id), compris: () => { E.aide = false; if (partage) partage.fermerAide(); maj(); }, fermer: () => fermer(), zoom: b => carte && carte.zoomTo(Math.round(carte.getZoom()) + +b.dataset.id, { duration: 300 }),
     'q-ouvrir': () => { vue.q = ''; peindreFiltres(); $('#q').focus(); }, 'q-fermer': () => { vue.q = null; peindreFiltres(); dessiner(); $('[data-a=q-ouvrir]').focus(); },
@@ -509,6 +512,8 @@ placer(t);
         ['retour', 'Revenir aux données de départ', `Récupérées le ${jour(D.le)}`, () => { const avant = E; E = graine(); maj(); toast('Données de départ rétablies', 'Annuler', () => { E = avant; maj(); }); }]]);
     }
   };
+  const agenda = window.Agenda({ $, $$, esc, ico, uid, plat, url, pl, iso, auj, jour, ouvrir, fermer, haute, menu, toast, defaire, telecharger, etat: () => E, lieux: () => idx, coords, telHref, G, moi: partage ? partage.moi.nom : 'Moi', partage });
+  Object.assign(A, agenda.A);
   const relier = (pid, l) => { while (pile.length) fermer(); const p = piste(pid), u = defaire(() => { p.lieu = l.id; }); toast(`Piste reliée à ${l.nom}`, 'Annuler', u); };
   const FORM = {
     echange: (f, id) => { const t = f.t.value.trim(); if (!t) return; const m = plat(t), canal = /mail/.test(m) ? 'email' : /appel|tel/.test(m) ? 'phone' : /insta/.test(m) ? 'ig' : /messenger|facebook/.test(m) ? 'fb' : ''; piste(id).histo.push({ id: uid('h'), canal, quoi: t, ts: Date.now(), ...signe }); f.t.value = ''; maj(); const c = $('[data-f=echange] input'); if (c) c.focus(); },
@@ -525,6 +530,8 @@ placer(t);
     contact: (f, id) => { E.contacts.push({ id: uid('ct'), nom: f.n.value.trim(), tel: f.tel.value.trim(), mail: f.mail.value.trim(), lieux: [id] }); fermer(); maj(); }
   };
 
+  Object.assign(FORM, agenda.FORM);
+
   document.addEventListener('click', e => { if (!e.target.closest('.menu')) { const m = $('.menu'); if (m) { const b = m._btn; fermerMenu(); if (b.contains(e.target)) return; } } const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b, e); });
   document.addEventListener('submit', e => { const f = e.target.closest('[data-f]'); if (!f) return; e.preventDefault(); if (['echange', 'relance', 'mail', 'confirmer'].includes(f.dataset.f) && !piste(f.dataset.id)) { fermer(); return toast("Cette piste vient d'être retirée."); } FORM[f.dataset.f](f.elements, f.dataset.id); });
   document.addEventListener('input', e => { if (e.target.id === 'q') { vue.q = e.target.value; dessiner(); } });
@@ -533,7 +540,7 @@ placer(t);
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.ouvre')) { e.preventDefault(); return e.target.click(); }
     const m = $('.menu');
     if (m && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); const bs = $$('button', m), i = bs.indexOf(document.activeElement); bs[(i + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length].focus(); return; }
-    if (e.target.role === 'tab' && /^Arrow(Left|Right)$/.test(e.key)) { onglet(vue.onglet === 'carte' ? 'pistes' : 'carte'); $('#o-' + vue.onglet).focus(); return; }
+    if (e.target.role === 'tab' && /^Arrow(Left|Right)$/.test(e.key)) { onglet(ONGLETS[(ONGLETS.indexOf(vue.onglet) + (e.key === 'ArrowRight' ? 1 : -1) + ONGLETS.length) % ONGLETS.length]); $('#o-' + vue.onglet).focus(); return; }
     if (e.key === 'Tab' && pile.length) { const z = m || haute().el, f = $$('a[href],button,input,textarea', z).filter(x => x.offsetParent); if (!f.length) return; const d = f[0], g = f[f.length - 1]; if (e.shiftKey && (document.activeElement === d || document.activeElement === z)) { e.preventDefault(); g.focus(); } else if (!e.shiftKey && document.activeElement === g) { e.preventDefault(); d.focus(); } }
   });
   $('#fichier').addEventListener('change', async e => {

@@ -5,8 +5,8 @@
 (() => {
   'use strict';
   const PRIVE = 'theCosmicats/trouver-des-dates', API = 'https://api.github.com/repos/';
-  const SITE = 'theCosmicats/thecosmicats.github.io', COLS = ['pistes', 'concerts', 'contacts', 'ajoutes'];
-  const { appliquer, copie } = window.Etat;
+  const SITE = 'theCosmicats/thecosmicats.github.io';
+  const { appliquer, copie, BASE, PLUS, COLS, completer } = window.Etat;
   window.PARTAGE = true;
 
   const erreur = (code, texte, quoi) => Object.assign(new Error(texte), { code, quoi });
@@ -45,7 +45,8 @@
     const r = await gh('/contents/suivi.json', { etag: courant && courant.etag });
     if (!r) return false;
     let s; try { s = JSON.parse(lireTexte(r.json.content)); } catch { s = {}; }
-    if (s.v !== 1 || !COLS.every(c => Array.isArray(s[c])) || !s.perso) throw erreur(500, 'Le fichier suivi.json du dépôt privé est abîmé. Reprends une version précédente sur GitHub.');
+    if (s.v !== 1 || !BASE.every(c => Array.isArray(s[c])) || !s.perso) throw erreur(500, 'Le fichier suivi.json du dépôt privé est abîmé. Reprends une version précédente sur GitHub.');
+    completer(s);
     if (courant && s.n < courant.n) return false;
     const neuf = !courant || s.n > courant.n;
     courant = { sha: r.json.sha, etag: r.etag, n: s.n, s };
@@ -78,7 +79,7 @@
       if (refuses.length === modifs.length) return reponse(avant, refuses);
       s.n = courant.n + 1;
       try {
-        const r = await ecrire('suivi.json', s, `Pistes : ${stock.lire(MOI) || 'le groupe'}`, courant.sha);
+        const r = await ecrire('suivi.json', s, `Suivi : ${stock.lire(MOI) || 'le groupe'}`, courant.sha);
         courant = { sha: r.json.content.sha, etag: null, n: s.n, s };
         return reponse(avant, refuses);
       } catch (e) {
@@ -107,7 +108,7 @@
     if (![x.lieux, x.pistes, x.concerts, x.contacts].every(Array.isArray) || !x.groupe || !x.le) throw erreur(400, "Ce fichier n'est pas celui de l'outil.");
     if ((await gh('')).json.private !== true) throw erreur(403, 'Ce dépôt est public. Rien n\'a été envoyé.');
     let sha; try { sha = (await gh('/contents/suivi.json')).json.sha; } catch (e) { if (e.code !== 404) throw e; }
-    await ecrire('suivi.json', { v: 1, n: 1, pistes: x.pistes, concerts: x.concerts, contacts: x.contacts, ajoutes: x.ajoutes, perso: x.perso }, 'Premier dépôt : suivi', sha);
+    await ecrire('suivi.json', { v: 1, n: 1, pistes: x.pistes, concerts: x.concerts, contacts: x.contacts, ajoutes: x.ajoutes, ...Object.fromEntries(PLUS.map(c => [c, x[c] || []])), perso: x.perso }, 'Premier dépôt : suivi', sha);
     await ecrire('lieux.json', { le: x.le, groupe: x.groupe, lieux: x.lieux }, 'Premier dépôt : lieux');
     return { ecartes: [] };
   }
