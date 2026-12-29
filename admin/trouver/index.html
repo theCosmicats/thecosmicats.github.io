@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; font-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org; connect-src 'self' https://api.github.com https://tiles.openfreemap.org; worker-src blob:; child-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; font-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org; connect-src 'self' https://api.github.com https://tiles.openfreemap.org; media-src https:; worker-src blob:; child-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
@@ -11,14 +11,20 @@
 <link rel="icon" href="../../images/icone.png">
 <link rel="apple-touch-icon" href="../../images/icone-iphone.png">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
-<link rel="stylesheet" href="style.css?v=db78efb6">
+<link rel="stylesheet" href="style.css?v=832f4c2b">
 </head>
 <body>
 <header class="barre">
   <div class="groupe"><span class="blason" id="blason"></span><span id="groupe-nom"></span></div>
+  <nav class="parties" aria-label="Rubriques">
+    <a href="#" data-partie="dates">Dates</a>
+    <a href="#repertoire" data-partie="repertoire">Répertoire</a>
+    <a href="#setlists" data-partie="setlists">Setlists</a>
+  </nav>
   <button class="rond" type="button" data-a="menu-donnees" aria-label="Mes données" aria-haspopup="menu"></button>
 </header>
 <main>
+<div id="s-dates">
   <div class="tete">
     <div>
       <p class="sur" id="retards" hidden></p>
@@ -49,16 +55,21 @@
     </div>
   </section>
   <section id="p-pistes" role="tabpanel" aria-labelledby="o-pistes" hidden></section>
+</div>
+<div id="s-repertoire" hidden></div>
+<div id="s-setlists" hidden></div>
+<div id="s-setlist" hidden></div>
 </main>
 <div id="feuilles"></div>
 <div id="toasts" role="status" aria-live="polite"></div>
 <input type="file" id="fichier" accept="application/json,.json" hidden>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
-<script src="icones.js?v=325c2623"></script>
-<script src="etat.js?v=1d4fb0bf"></script>
-<script src="app.js?v=e216faeb"></script>
+<script src="icones.js?v=47ad3308"></script>
+<script src="etat.js?v=d4f276af"></script>
+<script src="repertoire.js?v=b31713ba"></script>
+<script src="app.js?v=38d1a35e"></script>
 <script src="../acces.js?v=2"></script>
-<script src="depot.js?v=83972742"></script>
-<script src="partage.js?v=f4a75b48"></script>
+<script src="depot.js?v=66bc28ff"></script>
+<script src="partage.js?v=330ece8b"></script>
 </body>
 </html>

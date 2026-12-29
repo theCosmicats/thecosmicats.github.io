@@ -30,5 +30,11 @@
     note: '<path d="M5 4h14v11l-5 5H5zM14 20v-5h5M8.500 9h7M8.500 12.500h4"/>', lien: '<path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 18.700l1-1"/>',
     bulle: '<path d="M4 5h16v11H11l-4 4v-4H4z"/>', export: '<path d="M12 4v11m-4-4 4 4 4-4M5 20h14"/>', import: '<path d="M12 15V4M8 8l4-4 4 4M5 20h14"/>', retour: '<path d="M4 9h11a5 5 0 0 1 0 10h-4M4 9l4-4M4 9l4 4"/>'
   };
+  Object.assign(P, {
+    lecture: '<path d="M8 5.500v13l10.500-6.500z" fill="currentColor"/>', pause: '<path d="M8.500 5.500v13M15.500 5.500v13" stroke-width="3"/>',
+    musique: '<circle cx="7" cy="17.500" r="2.500"/><circle cx="17" cy="15.500" r="2.500"/><path d="M9.500 17.500V6l10-2v11.500"/>', liste: '<path d="M4 6h12M4 11h12M4 16h7"/><circle cx="16" cy="17.500" r="2"/><path d="M18 17.500V10l3-.700"/>',
+    poignee: '<g fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.500"/><circle cx="15" cy="6" r="1.500"/><circle cx="9" cy="12" r="1.500"/><circle cx="15" cy="12" r="1.500"/><circle cx="9" cy="18" r="1.500"/><circle cx="15" cy="18" r="1.500"/></g>',
+    gauche: '<path d="m15 6-6 6 6 6"/>', imprimer: '<path d="M7 9V4h10v5M7 17H4v-7h16v7h-3"/><path d="M7 14h10v6H7z"/>'
+  });
   window.ico = (n, t = 22) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || P.autre}</svg>`;
 })();

@@ -34,11 +34,12 @@ window.demarrer = (D, partage) => {
   };
 
   /* ---------- État ---------- */
-  const graine = () => ({ v: 1, pistes: copie(D.pistes), concerts: copie(D.concerts), contacts: copie(D.contacts), ajoutes: [], perso: {}, aide: true });
+  const graine = () => ({ v: 1, pistes: copie(D.pistes), concerts: copie(D.concerts), contacts: copie(D.contacts), ajoutes: [], morceaux: copie(D.morceaux || []), setlists: copie(D.setlists || []), perso: {}, aide: true });
   const valide = j => j && j.v === 1 && ['pistes', 'concerts', 'contacts', 'ajoutes'].every(k => Array.isArray(j[k])) && j.perso && typeof j.perso === 'object';
-  let E = partage ? partage.etat : (() => { try { const j = JSON.parse(localStorage.getItem(CLE)); if (valide(j)) return j; } catch {} return graine(); })();
+  let E = partage ? partage.etat : (() => { try { const j = JSON.parse(localStorage.getItem(CLE)); if (valide(j)) return Etat.completer(j, D); } catch {} return graine(); })();
+  let R = null; // répertoire et setlists, voir repertoire.js
   const F = { types: new Set(), coeur: false, styles: new Set(), actifs: false, neufs: false };
-  const vue = { onglet: location.hash === '#pistes' ? 'pistes' : 'carte', typePiste: '*', q: null, sel: '', max: 60 };
+  const vue = { partie: 'dates', onglet: location.hash === '#pistes' ? 'pistes' : 'carte', typePiste: '*', q: null, sel: '', max: 60 };
   let idx = new Map();
   const indexer = () => { idx = new Map([...D.lieux, ...E.ajoutes].map(l => [l.id, l])); };
   indexer();
@@ -118,12 +119,15 @@ window.demarrer = (D, partage) => {
   function peindre() {
     const act = E.pistes.filter(active), tard = act.filter(enRetard), foc = document.activeElement;
     const repere = foc && foc.dataset && foc.dataset.a ? [foc.dataset.a, foc.dataset.id || ''] : null, dansF = foc && foc.closest('.feuille');
+    for (const p of ['dates', 'repertoire', 'setlists', 'setlist']) $('#s-' + p).hidden = vue.partie !== p;
+    $$('.parties a').forEach(a => { if (a.dataset.partie.startsWith(vue.partie)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    document.title = `${vue.partie === 'dates' ? 'Trouver des dates' : R.titre(vue.partie)} · ${G.nom}`;
     $('#bulle').hidden = !E.aide;
     $('#n-pistes').textContent = act.length;
     $('#retards').hidden = !(vue.onglet === 'pistes' && tard.length);
     $('#retards').textContent = tard.length > 1 ? `${tard.length} relances en retard` : '1 relance en retard';
     for (const o of ['carte', 'pistes']) { $('#o-' + o).setAttribute('aria-selected', vue.onglet === o); $('#o-' + o).tabIndex = vue.onglet === o ? 0 : -1; $('#p-' + o).hidden = vue.onglet !== o; }
-    if (vue.onglet === 'carte') { peindreFiltres(); dessiner(); } else peindrePistes(act, tard);
+    if (vue.partie !== 'dates') R.peindre(vue.partie); else if (vue.onglet === 'carte') { peindreFiltres(); dessiner(); } else peindrePistes(act, tard);
     pile.forEach(remplir);
     if (repere && !document.contains(foc)) {
       const zone = dansF && pile.length ? pile[pile.length - 1].el : document;
@@ -182,7 +186,7 @@ window.demarrer = (D, partage) => {
   let carte = null, reperes = [];
   const DEPART = { center: [G.lon, G.lat], zoom: 8 }, ZONE = [46.67474, -2.390071, 47.799563, -0.720589];
   function monterCarte() {
-    if (carte || vue.onglet !== 'carte') return;
+    if (carte || vue.partie !== 'dates' || vue.onglet !== 'carte') return;
     if (!window.maplibregl) { $('#carte-err').hidden = false; return; }
     try {
       carte = new maplibregl.Map({ container: 'carte', style: 'https://tiles.openfreemap.org/styles/dark', ...DEPART, minZoom: 5, maxZoom: 18, dragRotate: false, pitchWithRotate: false, attributionControl: { compact: true } });
@@ -504,7 +508,7 @@ placer(t);
     'menu-donnees': b => {
       const exporter = () => telecharger(`trouver-des-dates-${auj()}.json`, JSON.stringify(E, null, 1), 'application/json');
       menu(b, partage ? partage.menu(exporter) : [
-        ['export', 'Exporter mes données', 'Pistes, échanges, notes, concerts', exporter],
+        ['export', 'Exporter mes données', 'Pistes, concerts, répertoire, setlists', exporter],
         ['import', 'Importer une sauvegarde', '', () => $('#fichier').click()],
         ['retour', 'Revenir aux données de départ', `Récupérées le ${jour(D.le)}`, () => { const avant = E; E = graine(); maj(); toast('Données de départ rétablies', 'Annuler', () => { E = avant; maj(); }); }]]);
     }
@@ -529,19 +533,28 @@ placer(t);
   document.addEventListener('submit', e => { const f = e.target.closest('[data-f]'); if (!f) return; e.preventDefault(); if (['echange', 'relance', 'mail', 'confirmer'].includes(f.dataset.f) && !piste(f.dataset.id)) { fermer(); return toast("Cette piste vient d'être retirée."); } FORM[f.dataset.f](f.elements, f.dataset.id); });
   document.addEventListener('input', e => { if (e.target.id === 'q') { vue.q = e.target.value; dessiner(); } });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { if (fermerMenu()) return; if (pile.length) return fermer(); if (vue.q !== null) A['q-fermer'](); return; }
+    if (e.key === 'Escape') { if (fermerMenu()) return; if (pile.length) return fermer(); if (vue.partie !== 'dates') { if (vue.partie === 'repertoire') R.echap(); return; } if (vue.q !== null) A['q-fermer'](); return; }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.ouvre')) { e.preventDefault(); return e.target.click(); }
     const m = $('.menu');
     if (m && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); const bs = $$('button', m), i = bs.indexOf(document.activeElement); bs[(i + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length].focus(); return; }
-    if (e.target.role === 'tab' && /^Arrow(Left|Right)$/.test(e.key)) { onglet(vue.onglet === 'carte' ? 'pistes' : 'carte'); $('#o-' + vue.onglet).focus(); return; }
+    if (e.target.role === 'tab' && /^Arrow(Left|Right)$/.test(e.key)) { const z = [...e.target.parentNode.children].filter(x => x !== e.target)[0], id = z.id; z.click(); $('#' + id).focus(); return; }
     if (e.key === 'Tab' && pile.length) { const z = m || haute().el, f = $$('a[href],button,input,textarea', z).filter(x => x.offsetParent); if (!f.length) return; const d = f[0], g = f[f.length - 1]; if (e.shiftKey && (document.activeElement === d || document.activeElement === z)) { e.preventDefault(); g.focus(); } else if (!e.shiftKey && document.activeElement === g) { e.preventDefault(); d.focus(); } }
   });
   $('#fichier').addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    try { const j = JSON.parse(await f.text()); if (!valide(j)) throw 0; const avant = E; E = j; maj(); toast('Sauvegarde importée', 'Annuler', () => { E = avant; maj(); }); } catch { toast("Ce fichier n'est pas une sauvegarde de cet outil."); }
+    try { const j = JSON.parse(await f.text()); if (!valide(j)) throw 0; const avant = E; E = Etat.completer(j, D); maj(); toast('Sauvegarde importée', 'Annuler', () => { E = avant; maj(); }); } catch { toast("Ce fichier n'est pas une sauvegarde de cet outil."); }
   });
 
   logo($('#blason')); $('#groupe-nom').textContent = G.nom; $('.barre .rond').innerHTML = ico('points', 20); $('#btn-nouvelle').innerHTML = `${ico('plus', 20)}<span>Nouvelle piste</span>`;
-  monterCarte(); peindre();
-  if (partage) partage.brancher({ A, FORM, ouvrir, fermer, menu, toast, peindre, esc, recevoir: () => { if (glissee) { attente = true; return; } indexer(); peindre(); } });
+  R = window.Repertoire({ E: () => E, G, $, $$, esc, plat, uid, jour, auj, ouvrir, fermer, haute, menu, toast, defaire, peindre, coche, nom: partage ? partage.moi.nom : '' });
+  Object.assign(A, R.A); Object.assign(FORM, R.FORM);
+  const aller = () => {
+    const h = location.hash;
+    vue.partie = h === '#repertoire' ? 'repertoire' : h === '#setlists' ? 'setlists' : h.startsWith('#setlist-') ? 'setlist' : 'dates';
+    if (vue.partie === 'dates') vue.onglet = h === '#pistes' ? 'pistes' : 'carte';
+    while (pile.length) fermer(); fermerMenu(); R.aller(h); peindre(); scrollTo(0, 0);
+    if (vue.partie === 'dates' && vue.onglet === 'carte') { monterCarte(); if (carte) carte.resize(); }
+  };
+  addEventListener('hashchange', aller); aller();
+  if (partage) partage.brancher({ A, FORM, ouvrir, fermer, menu, toast, peindre, esc, recevoir: () => { if (glissee || R.occupe()) { attente = true; return; } indexer(); peindre(); } });
 };
