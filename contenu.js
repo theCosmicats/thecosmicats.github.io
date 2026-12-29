@@ -28,7 +28,7 @@ window.CONTENU = {
   videos: [
     { id: "_1VvSMj3n5o", titre: "Freed from desire par The Cosmicats" },
     { id: "QIqKNnR_EvA", titre: "À celle qui dure de M par The Cosmicats" },
-    { id: "ydjVZAUCcGc", titre: "The Cosmicats en live" },
+    { id: "ydjVZAUCcGc", titre: "Femme des Cosmicats" },
   ],
 
   /* FORMULAIRES (demande de concert et inscription aux news)
