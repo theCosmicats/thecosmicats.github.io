@@ -190,7 +190,7 @@
     const refaire = () => { c.getContext("2d").drawImage(depart, 0, 0); for (const t of taches) O.flouter(c, ...t); retour.disabled = !taches.length; };
     const retour = bouton("Annuler le dernier flou", () => { taches.pop(); refaire(); }); retour.disabled = true;
     c.addEventListener("click", (e) => { const r = c.getBoundingClientRect(), k = c.width / r.width; taches.push([(e.clientX - r.left) * k, (e.clientY - r.top) * k, (Number(taille.value) / 100) * Math.max(c.width, c.height)]); refaire(); });
-    fenetre(a.nom || "Préparer la photo", [h("p", {}, "Touchez un visage pour le flouter, par exemple celui d'un enfant. Le flou est définitif une fois la photo publiée."), h("div", { class: "cadre-photo" }, c),
+    fenetre(a.nom || "Préparer la photo", [h("p", {}, "Touchez un visage pour le flouter, par exemple celui d'un enfant. Faites-le avant de publier : une photo déjà mise en ligne reste visible dans l’historique public du site, même retirée ou floutée ensuite."), h("div", { class: "cadre-photo" }, c),
       h("label", { class: "champ", for: "tflou" }, h("span", {}, "Taille du flou"), taille), h("div", { class: "actions" }, retour)], "Utiliser cette photo", async () => {
       const s = a.recadre ? O.recadrer(c, a.recadre[0], a.recadre[1]) : c, b = await O.enJpeg(s);
       suite(ajouterFichier("images/" + O.nomFichier(a.prefixe || "photo") + "-" + unique() + ".jpg", b), s); change(); afficher();
