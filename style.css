@@ -127,6 +127,15 @@ footer{padding:var(--s) var(--d) calc(var(--s) + env(safe-area-inset-bottom,0px)
 .logos a{display:grid;place-items:center;width:44px;height:44px;color:var(--blanc)}
 .logos a:hover{color:var(--or)}
 
+/* Écran en hauteur (téléphone, tablette) : le portrait du groupe garde sa largeur, calé en haut.
+   Les visages s'arrêtent à 79 % de la largeur de l'écran, le nom commence juste après. */
+@media(max-aspect-ratio:4/5){
+  header{min-height:0}
+  .fond img{height:148.2vw;object-position:50% 0}
+  .fond::after{background:linear-gradient(rgba(20,21,69,.5),rgba(20,21,69,.05) 20vw,rgba(20,21,69,.05) 64vw,rgba(20,21,69,.5) 80vw,rgba(20,21,69,.86) 100vw,var(--nuit) 142vw)}
+  h1{margin-top:calc(81vw - 64px - env(safe-area-inset-top,0px))}
+}
+
 /* Ordinateur : toutes les sections partagent les mêmes trois colonnes */
 @media(min-width:821px){
   .cadre{grid-template-columns:repeat(3,minmax(0,1fr))}
