@@ -1,4 +1,4 @@
-/* Administration : page claire, mêmes bleu nuit, doré et police que le site */
+/* Espace du groupe : page claire, mêmes bleu nuit, doré et police que le site */
 @font-face{font-family:"Schibsted Grotesk";src:url(../polices/schibsted.woff2) format("woff2");font-weight:400 900;font-display:swap}
 :root{color-scheme:light;--nuit:#141545;--or:#f5bd35;--violet:#5a1cb4;--fond:#fff;--gris:#5c5b76;--trait:#d5d4e2;--pale:#f3f2f9;--rouge:#b3202c;
   --g:max(18px,env(safe-area-inset-left,0px));--d:max(18px,env(safe-area-inset-right,0px));--barre:calc(76px + env(safe-area-inset-bottom,0px))}
@@ -7,6 +7,7 @@
 html{-webkit-text-size-adjust:100%;scroll-padding:120px 0}
 body{background:var(--fond);color:var(--nuit);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;padding-bottom:var(--barre)}
 body.bloque{overflow:hidden}
+body.sans-barre{--barre:0px}
 button,input,textarea,select{font:inherit;color:inherit}
 ul,ol{list-style:none}
 a{color:var(--violet)}
@@ -21,14 +22,22 @@ a{color:var(--violet)}
 .haut .lien{flex:none;font-size:14px;font-weight:400;color:#c9c8e6}
 .haut .lien:focus-visible{outline-color:var(--or)}
 .haut-liens{display:flex;flex:none}
+.haut-reglages{display:flex;align-items:center}
 .haut-reglages[aria-current]{color:#fff;font-weight:600}
 .haut h1 span{font-size:14px;font-weight:400;letter-spacing:0;color:#c9c8e6}
-#app nav{display:flex;overflow-x:auto;scrollbar-width:none;padding:0 calc(var(--d) - 10px) 0 calc(var(--g) - 10px)}
-#app nav::-webkit-scrollbar{display:none}
-#app nav :is(button,a){flex:none;min-height:46px;padding:0 10px;border:0;border-bottom:3px solid transparent;background:none;color:#c9c8e6;cursor:pointer;white-space:nowrap}
-#app nav a{display:flex;align-items:center;text-decoration:none}
-#app nav :is(button,a)[aria-current]{border-color:var(--or);color:#fff;font-weight:600}
-#app nav :is(button,a):focus-visible{outline-color:var(--or);outline-offset:-3px}
+#app nav a{display:flex;align-items:center;text-decoration:none;white-space:nowrap;color:#c9c8e6}
+#app nav a:focus-visible{outline-color:var(--or);outline-offset:-3px}
+#app nav small{min-width:20px;margin-left:7px;padding:0 6px;border-radius:10px;background:var(--or);color:var(--nuit);font-size:12.5px;font-weight:700;line-height:20px;text-align:center}
+#app nav small:empty{display:none}
+.familles{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:2px var(--d) 4px var(--g);padding:3px;border-radius:4px;background:rgba(255,255,255,.12)}
+#app .familles a{justify-content:center;min-height:38px;border-radius:3px;font-weight:600}
+#app .familles a[aria-current]{background:#fff;color:var(--nuit)}
+.famille{display:none;overflow-x:auto;scrollbar-width:none;padding:0 calc(var(--d) - 10px) 0 calc(var(--g) - 10px)}
+.famille.la{display:flex}
+.famille::-webkit-scrollbar{display:none}
+.famille p,.bref{display:none}
+#app .famille a{flex:none;min-height:46px;padding:0 10px;border-bottom:3px solid transparent}
+#app .famille a[aria-current]{border-color:var(--or);color:#fff;font-weight:600}
 
 /* Mot de passe */
 body.ferme{padding-bottom:0;background:var(--nuit)}
@@ -168,6 +177,8 @@ dialog #messages{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto}
 .message .ico:hover:not(:disabled){background:rgba(255,255,255,.18)}
 
 @media(max-width:560px){
+  .long{display:none}
+  .bref{display:inline}
   .barre{flex-wrap:wrap;gap:6px 12px}
   :root{--barre:calc(112px + env(safe-area-inset-bottom,0px))}
   #etat{flex:1 1 100%}
@@ -189,19 +200,23 @@ dialog #messages{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto}
   .rang>.ordre{margin-left:auto}
 }
 /* sur un petit écran, « Réglages » est en haut de la page : au bout du menu, il sortait de l'écran */
-@media(max-width:1099px){#app nav [data-onglet=reglages]{display:none}}
+@media(max-width:1099px){#app .famille [data-onglet=reglages]{display:none}}
 @media(min-width:1100px){
   body:not(.ferme) #app{display:grid;grid-template-columns:210px minmax(0,1fr) minmax(360px,30vw)}
-  #app>header{height:100vh;padding-top:8px}
-  #app>header{display:flex;flex-direction:column}
+  body.en-outil:not(.ferme) #app{grid-template-columns:210px minmax(0,1fr)}
+  body.en-outil .apercu{display:none}
+  #app>header{display:flex;flex-direction:column;height:100vh;padding-top:8px;overflow-y:auto;scrollbar-width:none}
   .haut{display:contents}
   .haut-liens{display:contents}
   .haut .haut-reglages{display:none}
   .haut h1{display:block;padding:16px 20px 18px;font-size:22px}
   .haut h1 span{display:block}
   .haut .lien{order:2;margin:auto 0 18px;padding:0 24px;text-align:left}
-  #app nav{flex-direction:column;padding:0}
-  #app nav :is(button,a){padding:0 20px;border-bottom:0;border-left:4px solid transparent;text-align:left}
+  .familles{display:none}
+  .famille,.famille.la{display:block;padding:0}
+  .famille p{display:block;padding:0 24px 4px;font-size:13.5px;color:#a5a4cc}
+  .famille+.famille{margin-top:20px}
+  #app .famille a{min-height:42px;padding:0 20px;border-bottom:0;border-left:4px solid transparent}
   main{padding:30px 34px 60px}
   .barre{left:210px}
   .apercu,.apercu.plein{position:sticky;top:0;inset:auto;z-index:1;display:flex;flex-direction:column;height:calc(100vh - var(--barre));padding:0;border-left:1px solid var(--trait);background:#fff}
@@ -209,3 +224,15 @@ dialog #messages{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto}
   .fermer-apercu,.voir-apercu{display:none}
 }
 @media(prefers-reduced-motion:reduce){.tourne{animation-duration:4s}}
+/* La setlist imprimée, voir imprimer() dans trouver/repertoire.js */
+#impression{display:none}
+@media print{
+  html,body{background:#fff;color:#000}
+  body:has(#impression)>:not(#impression){display:none!important}
+  #impression{display:block}
+  #impression h1{font-size:26pt;margin-bottom:4pt}
+  #impression ol{margin-top:12pt}
+  #impression li{display:grid;grid-template-columns:34pt 1fr auto;gap:8pt;align-items:baseline;padding:4pt 0;border-bottom:1px solid #bbb;font-size:19pt;break-inside:avoid}
+  #impression span,#impression em{font-size:13pt;font-style:normal}
+  #impression .pause{font-size:14pt}
+}

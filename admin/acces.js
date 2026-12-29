@@ -28,7 +28,7 @@
   function faiblesse(mdp) {
     const m = propre(mdp), reste = m.toLowerCase().replace(/the|cosmicats?|mot ?de ?passe|password|azerty|qwerty|nantes|admin|(19|20)\d\d|0?123\d*/g, "");
     if (m.length < 14) return "Ce mot de passe est trop court : il faut au moins 14 caractères.";
-    if (reste.length < 10 || new Set(reste).size < 7) return "Ce mot de passe est trop facile à deviner. Évitez le nom du groupe, les années et les suites.";
+    if (reste.length < 10 || new Set(reste).size < 7) return "Ce mot de passe est trop facile à deviner. Évite le nom du groupe, les années et les suites.";
     return "";
   }
   window.ACCES = { chiffrer, dechiffrer, proposer, faiblesse };

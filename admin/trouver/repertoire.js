@@ -1,7 +1,7 @@
 /* Répertoire et setlists. Mêmes données, même synchronisation et mêmes panneaux que « Trouver des dates ». */
 window.Repertoire = o => {
   'use strict';
-  const { ico } = window, { $, $$, esc, plat, uid, jour, auj, G } = o, E = () => o.E(), moi = o.nom || 'Moi';
+  const { ico } = window, { racine, corps, cible, $, $$, esc, plat, uid, jour, auj, G } = o, E = () => o.E(), moi = o.nom || 'Moi';
   const NIVEAUX = ['', 'On découvre', 'On bosse', 'Ça se tient', 'Prêt', 'Au point'];
   const PARTIES = ['Intro', 'Couplet', 'Refrain', 'Pont', 'Solo', 'Break', 'Outro'];
   const vue = { onglet: 'adopte', q: null, filtre: '', tri: 'titre', set: '' };
@@ -20,14 +20,14 @@ window.Repertoire = o => {
   /* ---------- Écoute ---------- */
   const lecteur = document.createElement('div'); lecteur.id = 'lecteur'; lecteur.hidden = true;
   lecteur.innerHTML = `<b></b><audio controls preload="none"></audio><button class="rond" type="button" data-a="r-stop" aria-label="Arrêter l'écoute">${ico('x', 18)}</button>`;
-  document.body.append(lecteur);
+  corps.append(lecteur);
   const son = $('audio', lecteur); let joue = '';
   const enLecture = id => joue === id && !son.paused;
-  const stop = () => { joue = ''; son.pause(); son.removeAttribute('src'); lecteur.hidden = true; document.body.classList.remove('ecoute'); };
+  const stop = () => { joue = ''; son.pause(); son.removeAttribute('src'); lecteur.hidden = true; corps.classList.remove('ecoute'); };
   function ecouter(id) {
     const m = morceau(id); if (!m || !m.audio) return;
     if (joue === id) return son.paused ? son.play() : son.pause();
-    joue = id; son.src = m.audio.url; $('b', lecteur).textContent = m.titre; lecteur.hidden = false; document.body.classList.add('ecoute');
+    joue = id; son.src = m.audio.url; $('b', lecteur).textContent = m.titre; lecteur.hidden = false; corps.classList.add('ecoute');
     son.play().catch(() => {});
   }
   son.addEventListener('error', () => { if (!joue) return; stop(); o.peindre(); o.toast("Cet enregistrement ne répond pas. Vérifie ta connexion ou le lien."); });
@@ -75,7 +75,7 @@ window.Repertoire = o => {
   }
   function peindreRepertoire() {
     const tous = E().morceaux.filter(m => !m.essai), essais = E().morceaux.filter(m => m.essai).sort((a, b) => (b.cree || 0) - (a.cree || 0)), ess = vue.onglet === 'essai';
-    const z = $('#s-repertoire'), q = $('#r-q'), sel = q && document.activeElement === q ? [q.selectionStart, q.selectionEnd] : null, y = $('.filtres', z) ? $('.filtres', z).scrollLeft : 0;
+    const z = $('#s-repertoire'), q = $('#r-q'), sel = q && racine.activeElement === q ? [q.selectionStart, q.selectionEnd] : null, y = $('.filtres', z) ? $('.filtres', z).scrollLeft : 0;
     const onglet = (id, t, n) => `<button type="button" role="tab" id="r-o-${id}" aria-controls="r-p" aria-selected="${vue.onglet === id}" tabindex="${vue.onglet === id ? 0 : -1}" data-a="r-onglet" data-id="${id}">${t} <small>${n}</small></button>`;
     z.innerHTML = `<div class="tete"><h1>Répertoire</h1><button class="btn or" type="button" data-a="r-nouveau" aria-label="${ess ? 'Proposer un morceau' : 'Nouveau morceau'}">${ico('plus', 20)}<span>${ess ? 'Proposer un morceau' : 'Nouveau morceau'}</span></button></div>
       <div class="onglets" role="tablist">${onglet('adopte', 'On le joue', tous.length)}${onglet('essai', "À l'essai", essais.length)}</div>
@@ -113,7 +113,7 @@ window.Repertoire = o => {
     const c = compter(s), ds = dates(s), ecartVise = s.vise ? Math.round(c.duree / 60) - s.vise : 0; let n = 0;
     z.innerHTML = `<a class="voir retour" href="#setlists">${ico('gauche', 16)}Setlists</a>
       <div class="tete"><h1>${esc(s.nom)}</h1><button class="rond" type="button" data-a="s-plus" data-id="${esc(s.id)}" aria-label="Plus d'actions" aria-haspopup="menu">${ico('points', 20)}</button></div>
-      <p class="bilan"><b>${N(c.ms.length)}</b>${c.ms.length ? `<b>${total(c.duree)}${c.manque.length ? ' au moins' : ''}</b>` : ''}${s.vise ? `<span>${c.manque.length ? `Durée visée : ${total(s.vise * 60)}` : !ecartVise ? 'Pile la durée visée' : ecartVise > 0 ? `${total(ecartVise * 60)} de trop` : `Il reste ${total(-ecartVise * 60)} à remplir`}</span>` : ''}</p>
+      <p class="bilan"><b>${N(c.ms.length)}</b>${c.manque.length < c.ms.length ? `<b>${total(c.duree)}${c.manque.length ? ' au moins' : ''}</b>` : ''}${s.vise ? `<span>${c.manque.length ? `Durée visée : ${total(s.vise * 60)}` : !ecartVise ? 'Pile la durée visée' : ecartVise > 0 ? `${total(ecartVise * 60)} de trop` : `Il reste ${total(-ecartVise * 60)} à remplir`}</span>` : ''}</p>
       ${ds.length ? `<p class="doux">Pour ${esc(ds.map(x => `${x.nom}, ${jour(x.date)}`).join(' et '))}</p>` : ''}
       <div class="actions larges"><button class="btn or" type="button" data-a="s-ajouter" data-id="${esc(s.id)}">${ico('plus', 18)}Ajouter des morceaux</button><button class="btn" type="button" data-a="s-pause" data-id="${esc(s.id)}">Ajouter une pause</button>${c.manque.length ? `<button class="btn contour" type="button" data-a="s-durees" data-id="${esc(s.id)}">${c.manque.length > 1 ? `Ajouter les ${c.manque.length} durées manquantes` : 'Ajouter la durée manquante'}</button>` : ''}</div>
       ${tempo(c.ms)}
@@ -131,7 +131,7 @@ window.Repertoire = o => {
   }
   let tire = null;
   document.addEventListener('pointerdown', e => {
-    const p = e.target.closest('.poignee'); if (!p || e.button) return;
+    const t = cible(e), p = t.closest && t.closest('.poignee'); if (!p || e.button) return;
     e.preventDefault(); p.focus({ preventScroll: true }); const li = p.closest('li'); tire = { li, id: li.dataset.i, y: e.clientY, bouge: false }; p.setPointerCapture(e.pointerId); li.classList.add('tenu');
   });
   document.addEventListener('pointermove', e => {
@@ -143,7 +143,7 @@ window.Repertoire = o => {
   const lacher = garde => { if (!tire) return; const { li, id, bouge } = tire; tire = null; li.classList.remove('tenu'); const s = setlist(vue.set); if (garde && bouge && s && s.items.some(x => x.id === id)) placer(s, id, li.previousElementSibling?.dataset.i, li.nextElementSibling?.dataset.i); else o.peindre(); };
   document.addEventListener('pointerup', () => lacher(true)); document.addEventListener('pointercancel', () => lacher(false));
   document.addEventListener('keydown', e => {
-    const p = e.target.closest && e.target.closest('.poignee'); if (!p || !/^Arrow(Up|Down)$/.test(e.key)) return;
+    const t = cible(e), p = t.closest && t.closest('.poignee'); if (!p || !/^Arrow(Up|Down)$/.test(e.key)) return;
     e.preventDefault(); const li = p.closest('li'), haut = e.key === 'ArrowUp', v = haut ? li.previousElementSibling : li.nextElementSibling; if (!v) return;
     if (haut) placer(setlist(vue.set), li.dataset.i, v.previousElementSibling?.dataset.i, v.dataset.i); else placer(setlist(vue.set), li.dataset.i, v.dataset.i, v.nextElementSibling?.dataset.i);
   });
@@ -183,7 +183,7 @@ window.Repertoire = o => {
   /* ---------- Sortir la setlist ---------- */
   const enTexte = s => { let n = 0; return [s.nom, '', ...compter(s).l.map(i => { const m = i.m && morceau(i.m); return m ? `${++n}. ${m.titre}${m.ton ? ` (${m.ton})` : ''}` : `-- ${i.pause} --`; })].join('\n'); };
   function imprimer(s) {
-    let n = 0, z = $('#impression'); if (!z) { z = document.createElement('div'); z.id = 'impression'; document.body.append(z); }
+    let n = 0, z = document.querySelector('#impression'); if (!z) { z = document.createElement('div'); z.id = 'impression'; document.body.append(z); }
     z.innerHTML = `<h1>${esc(s.nom)}</h1><p>${esc(dates(s).map(c => `${c.nom}, ${jour(c.date)}`).join(' · '))}</p><ol>${compter(s).l.map(i => { const m = i.m && morceau(i.m); return m ? `<li><span>${++n}</span><b>${esc(m.titre)}</b><em>${esc([m.ton, m.bpm].filter(Boolean).join(' · '))}</em></li>` : `<li class="pause"><span></span><b>${esc(i.pause)}</b><em></em></li>`; }).join('')}</ol>`;
     print();
   }
@@ -241,7 +241,7 @@ window.Repertoire = o => {
       o.defaire(() => { const i = iid && s.items.find(x => x.id === iid); if (i) { i.pause = nom; changer(i, 'duree', d); } else s.items.push({ id: uid('i'), pause: nom, ...(d ? { duree: d } : {}), pos: Math.max(0, ...s.items.map(x => x.pos)) + 1 }); });
     }
   };
-  document.addEventListener('input', e => { if (e.target.id === 'r-q') { vue.q = e.target.value; $('#r-liste').innerHTML = listeMorceaux(); } });
+  racine.addEventListener('input', e => { if (e.target.id === 'r-q') { vue.q = e.target.value; $('#r-liste').innerHTML = listeMorceaux(); } });
 
   return { A, FORM, occupe: () => !!tire, aller: h => { const m = h.match(/^#setlist-([\w-]+)$/); if (m) vue.set = m[1]; }, peindre: p => ({ repertoire: peindreRepertoire, setlists: peindreSetlists, setlist: peindreSetlist }[p])(),
     titre: p => p === 'repertoire' ? 'Répertoire' : p === 'setlist' && setlist(vue.set) ? setlist(vue.set).nom : 'Setlists', echap: () => { if (vue.q === null) return false; A['r-chercher-fin'](); return true; } };

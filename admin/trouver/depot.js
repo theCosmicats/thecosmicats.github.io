@@ -1,12 +1,11 @@
-/* Version hébergée avec le site : la page est publique, les données sont dans un dépôt GitHub privé.
-   La clé GitHub est celle de l'administration du site, ouverte avec le même mot de passe (voir admin/acces.js).
+/* Le site est public, les données des outils sont dans un dépôt GitHub privé.
+   La clé GitHub est celle de l'administration, que admin.js a déjà ouverte avec le mot de passe.
    Chaque enregistrement relit la dernière version, y applique les modifications, puis écrit. GitHub refuse
    l'écriture si quelqu'un est passé entre-temps : on relit et on recommence, personne n'écrase personne. */
 (() => {
   'use strict';
   const PRIVE = 'theCosmicats/trouver-des-dates', API = 'https://api.github.com/repos/';
-  const SITE = 'theCosmicats/thecosmicats.github.io', { appliquer, copie, completer, COLS } = window.Etat;
-  window.PARTAGE = true;
+  const { appliquer, copie, completer, COLS } = window.Etat;
 
   const erreur = (code, texte, quoi) => Object.assign(new Error(texte), { code, quoi });
   const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -16,7 +15,6 @@
     ecrire: (k, v, durable) => { try { (durable ? localStorage : sessionStorage).setItem(k, v); } catch { /* navigation privée */ } },
     oublier: k => { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch { /* rien */ } }
   };
-  let cle = stock.lire(CLE), tapee = false; // tapee : la clé vient du mot de passe qu'on vient d'entrer
   let courant = null; // courant : { sha, etag, n, s }, dernière version connue
 
   /* ---------- GitHub ---------- */
@@ -25,12 +23,12 @@
     try {
       r = await fetch(API + PRIVE + chemin, {
         method: corps ? 'PUT' : 'GET', cache: 'no-store', body: corps && JSON.stringify(corps),
-        headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', Authorization: 'Bearer ' + cle, ...(etag ? { 'If-None-Match': etag } : {}) }
+        headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', Authorization: 'Bearer ' + stock.lire(CLE), ...(etag ? { 'If-None-Match': etag } : {}) }
       });
     } catch { throw erreur(0, 'GitHub est injoignable.'); }
     if (r.status === 304) return null;
     if (r.ok) return { json: await r.json(), etag: r.headers.get('etag') };
-    if (r.status === 401) { cle = null; stock.oublier(CLE); throw erreur(401, 'La clé GitHub du site a expiré.', tapee ? 'expiree' : 'cle'); } // clé gardée et refusée : le mot de passe a sans doute changé
+    if (r.status === 401) throw erreur(401, 'La clé GitHub du site a expiré ou a été remplacée.', 'cle');
     if (r.status === 429 || r.status >= 500 || (r.status === 403 && (r.headers.get('x-ratelimit-remaining') === '0' || r.headers.get('retry-after')))) throw erreur(0, 'GitHub est occupé.');
     if (r.status === 403) throw erreur(403, "La clé du site peut lire le dépôt privé, mais pas y écrire.", 'droits');
     throw erreur(r.status, `GitHub a répondu par une erreur (${r.status}).`);
@@ -90,16 +88,16 @@
   }
 
   async function etat() {
-    if (!cle) throw erreur(401, '', 'cle');
+    if (!stock.lire(CLE)) throw erreur(401, '', 'cle');
     const nom = stock.lire(MOI);
     let depot, l;
     try { depot = (await gh('')).json; } catch (e) { throw e.code === 404 ? erreur(404, '', 'lier') : e; }
     if (depot.private !== true) throw erreur(403, '', 'public');
     if (!nom) throw erreur(401, '', 'moi');
-    const moi = { id: nom, nom, admin: true };
+    const moi = { id: nom, nom };
     try { l = JSON.parse(lireTexte((await gh('/contents/lieux.json')).json.content)); } catch (e) { if (e.code === 404) return { vide: true, moi }; throw e; }
     courant = null; await relire();
-    return { moi, membres: [], groupe: l.groupe, lieux: l.lieux, le: l.le, ...reponse([], []) };
+    return { moi, groupe: l.groupe, lieux: l.lieux, le: l.le, ...reponse([], []) };
   }
 
   /* Premier dépôt des données : suivi.json d'abord, lieux.json ensuite, car c'est lui qui dit « la base est prête ». */
@@ -113,40 +111,24 @@
   }
 
   /* ---------- Entrée ---------- */
-  async function acces(frais) {
-    let r;
-    try { r = frais ? await fetch(`${API}${SITE}/contents/admin/acces.json`, { cache: 'no-store', headers: { Accept: 'application/vnd.github.raw+json' } }) : await fetch('../acces.json?' + Date.now(), { cache: 'no-store' }); } catch { throw erreur(0, ''); }
-    if (!r.ok) throw erreur(r.status, "Le mot de passe de l'administration n'est pas encore réglé.");
-    return r.json();
-  }
-  async function porte(quoi, { page, entrer, esc }) {
-    if (quoi === 'cle') return page('Trouver des dates', "Le mot de passe est celui de l'administration du site.",
-      `<input class="invisible" type="text" name="username" autocomplete="username" value="Site The Cosmicats" tabindex="-1" aria-hidden="true" readonly>
-      <label class="ch">Mot de passe<input name="mdp" type="password" autocomplete="current-password" autocapitalize="none" required></label>
-      <label class="reste"><input name="reste" type="checkbox"><span>Rester connecté sur cet appareil<small>À éviter sur un appareil partagé.</small></span></label>`, 'Ouvrir', '', async f => {
-        const a = await acces(); let k = await window.ACCES.dechiffrer(f.mdp.value, a);
-        if (!k) { const b = await acces(true).catch(() => null); if (b && b.cle !== a.cle) k = await window.ACCES.dechiffrer(f.mdp.value, b); } // mot de passe changé il y a peu
-        if (!k) throw erreur(403, 'Mot de passe incorrect.');
-        cle = k; tapee = true; stock.oublier(CLE); stock.ecrire(CLE, k, f.reste.checked); await entrer();
-      });
+  async function porte(quoi, { page, entrer, esc, membres }) {
     if (quoi === 'moi') {
-      const c = await fetch('../../contenu.json?' + Date.now(), { cache: 'no-store' }).then(r => r.json()).catch(() => ({})), aide = 'Ton prénom signe tes échanges, les autres membres le voient.';
-      if (!(c.membres || []).length) return page('Qui es-tu ?', aide, '<label class="ch">Prénom<input name="nom" maxlength="60" autocomplete="given-name" required></label>', 'Continuer', '', async f => { stock.ecrire(MOI, f.nom.value.trim() || 'Quelqu\'un', true); await entrer(); });
-      const el = page('Qui es-tu ?', aide, `<div class="choix">${c.membres.map(m => `<button class="btn" type="button" data-qui="${esc(m.prenom)}">${esc(m.prenom)}</button>`).join('')}</div>`);
+      const aide = '<p>Ton prénom signe tes réponses et tes échanges, les autres membres le voient.</p>';
+      if (!membres.length) return page('Qui es-tu ?', aide, '<label class="ch">Prénom<input name="nom" maxlength="60" autocomplete="given-name" required></label>', 'Continuer', async f => { stock.ecrire(MOI, f.nom.value.trim() || 'Quelqu\'un', true); await entrer(); });
+      const el = page('Qui es-tu ?', aide, `<div class="choix">${membres.map(m => `<button class="btn" type="button" data-qui="${esc(m)}">${esc(m)}</button>`).join('')}</div>`);
       el.querySelectorAll('[data-qui]').forEach(b => { b.onclick = () => { stock.ecrire(MOI, b.dataset.qui, true); entrer(); }; });
       return;
     }
     const cas = {
-      lier: ['Relier le dépôt privé', `La clé du site ne trouve pas le dépôt privé des pistes. À faire une seule fois, par la personne qui gère le compte GitHub du groupe :</p>
-        <ol><li><a href="https://github.com/new?owner=theCosmicats&name=trouver-des-dates&visibility=private" target="_blank" rel="noopener">Crée le dépôt <b>trouver-des-dates</b></a>, en <b>Private</b>, avec « Add a README » activé.</li>
-        <li>Dans l'<a href="../#reglages">administration</a>, « Réglages », « Changer le mot de passe » : crée une nouvelle clé qui couvre les deux dépôts, <b>thecosmicats.github.io</b> et <b>trouver-des-dates</b>.</li></ol><p>`],
-      public: ['Dépôt à protéger', 'Le dépôt <b>trouver-des-dates</b> est public. Il contiendrait des noms et des téléphones : passe-le en « Private » dans ses réglages GitHub. Rien n\'y est envoyé en attendant.'],
-      expiree: ['Clé à renouveler', 'La clé GitHub du site a expiré, ou elle a été remplacée. Entre dans l\'<a href="../">administration</a> pour la renouveler, en choisissant les deux dépôts, <b>thecosmicats.github.io</b> et <b>trouver-des-dates</b>.'],
-      droits: ['Droit manquant', 'La clé du site peut lire le dépôt privé, mais pas y écrire. Crée une nouvelle clé avec « Contents : Read and write » sur les deux dépôts.']
+      lier: ['Relier le dépôt privé', `<p>La clé du site ne trouve pas le dépôt privé où vont les pistes, le calendrier et les setlists. À faire une seule fois, par la personne qui gère le compte GitHub du groupe :</p>
+        <ol><li><a href="https://github.com/new?owner=theCosmicats&name=trouver-des-dates&visibility=private" target="_blank" rel="noopener">Crée le dépôt <b>trouver-des-dates</b></a> s'il n'existe pas, en <b>Private</b>, avec « Add a README » activé.</li>
+        <li>Dans les <a href="#reglages">Réglages</a>, « Changer le mot de passe » : crée une nouvelle clé qui couvre les deux dépôts, <b>thecosmicats.github.io</b> et <b>trouver-des-dates</b>.</li></ol>`],
+      public: ['Dépôt à protéger', '<p>Le dépôt <b>trouver-des-dates</b> est public. Il contiendrait des noms et des téléphones : passe-le en « Private » dans ses réglages GitHub. Rien n\'y est envoyé en attendant.</p>'],
+      droits: ['Droit manquant', '<p>La clé du site peut lire le dépôt privé, mais pas y écrire. Crée une nouvelle clé avec « Contents : Read and write » sur les deux dépôts, dans les <a href="#reglages">Réglages</a>.</p>']
     }[quoi];
-    page(cas[0], cas[1], '', 'Réessayer', '', entrer);
+    page(cas[0], cas[1], '', 'Réessayer', entrer);
   }
 
-  const chemins = { etat, sync, remplir, deconnexion: async () => { cle = null; stock.oublier(CLE); } };
+  const chemins = { etat, sync, remplir };
   window.API = Object.assign(async (chemin, corps) => chemins[chemin](corps), { rythme: 15000, delai: 1200, porte, changer: () => { stock.oublier(MOI); location.reload(); } });
 })();

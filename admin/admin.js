@@ -1,5 +1,6 @@
-/* Administration du site de The Cosmicats.
-   Lit contenu.json, le modifie dans le navigateur, puis enregistre le tout sur GitHub en une seule fois. */
+/* L'espace du groupe : ses outils (dates, calendrier, répertoire, setlists) et l'administration du site.
+   Pour le site : lit contenu.json, le modifie dans le navigateur, puis enregistre le tout sur GitHub en une seule fois.
+   Pour les outils : le dossier trouver/, monté ici par ouvrir(). Leurs données vont dans un dépôt privé, voir trouver/depot.js. */
 (() => {
   "use strict";
   const DEPOT = "theCosmicats/thecosmicats.github.io", BRANCHE = "main", API = "https://api.github.com/repos/" + DEPOT;
@@ -13,7 +14,7 @@
   let TETE = null;           // dernière version connue sur GitHub
   let CLE = null, FIN_CLE = null;
   const FICHIERS = new Map(); // nouveaux fichiers : chemin -> { blob, url }
-  let onglet = "dates", ouvert = null, publie = false;
+  let onglet = "agenda", ouvert = null, publie = false;
 
   /* ---------- petits outils ---------- */
   const $ = (s, r) => (r || document).querySelector(s);
@@ -129,7 +130,7 @@
         champ("Lien", x, "lien", { type: "url", exemple: "https://…", aide: "Facultatif. Billetterie ou événement Facebook." })),
         h("div", { class: "actions" }, bouton("Terminé", () => { ouvert = null; afficher(); }, { class: "btn plein" }), bouton("Dupliquer", () => nouvelle(Object.assign({}, x, { date: "" }))), bouton("Supprimer", suppr, { class: "btn danger" })));
     };
-    return [titre("Dates de concert", "Les dates passées disparaissent du site toutes seules.", bouton("Ajouter une date", () => nouvelle(), { class: "btn plein" })),
+    return [titre("Prochaines dates", "Les dates passées disparaissent du site toutes seules. Un concert du calendrier s'ajoute aussi depuis sa fiche.", bouton("Ajouter une date", () => nouvelle(), { class: "btn plein" })),
       aVenir.length ? h("ul", { class: "liste" }, aVenir.map(carte)) : h("p", { class: "vide" }, "Aucune date à venir. La section « Prochaines dates » est masquée sur le site tant que cette liste est vide."),
       passees.length > 0 && h("details", { class: "passees" }, h("summary", {}, "Dates passées (" + passees.length + ")"), h("ul", { class: "liste" }, passees.map(carte)))];
   }
@@ -142,7 +143,7 @@
   function barres(o) { return h("div", { class: "barres", "aria-hidden": "true" }, [...o].map((v) => h("i", { style: "height:" + v * 11 + "%" }))); }
   function vueEcouter() {
     const l = C.morceaux, importer = (m) => choisir("audio/mpeg,.mp3", false, (f) => decoupe(f, m));
-    return [titre("Extraits à écouter", "Au format MP3. Vous choisissez ensuite le passage à garder.", bouton("Ajouter un morceau", () => importer(null), { class: "btn plein" })),
+    return [titre("Extraits à écouter", "Au format MP3. Tu choisis ensuite le passage à garder.", bouton("Ajouter un morceau", () => importer(null), { class: "btn plein" })),
       l.length ? h("ul", { class: "liste" }, l.map((m, i) => h("li", { class: "carte" }, h("div", { class: "rang" }, champ("Titre", m, "titre"), ordre(l, i, m.titre, "Extrait retiré.")),
         barres(m.onde), h("div", { class: "actions" }, h("button", { type: "button", class: "btn", "data-joue": m.son, onclick: () => ecouter(m.son, chemin(m.son)) }, joue === m.son ? "Arrêter" : "Écouter"), bouton("Remplacer le son", () => importer(m)), h("span", { class: "discret" }, R.minutes(m.duree)))))) : h("p", { class: "vide" }, "Aucun extrait."),
       titre("Reprises", "Affichées à côté des extraits."), champ("Artistes repris", C, "reprises", { lignes: 2, exemple: "Queen, M, ABBA…" })];
@@ -161,7 +162,7 @@
     let stop; const arret = () => { clearTimeout(stop); lecteur.pause(); joue = null; majLecture(); };
     const essai = h("button", { type: "button", class: "btn", "data-joue": "essai", onclick: () => { if (joue === "essai") return arret(); joue = "essai"; lecteur.src = url; const go = () => { lecteur.currentTime = s.debut; lecteur.play().catch(echec); }; lecteur.addEventListener("loadedmetadata", go, { once: true }); lecteur.load(); clearTimeout(stop); stop = setTimeout(arret, s.duree * 1000 + 400); majLecture(); } }, "Écouter");
     fenetre(cible ? "Remplacer le son" : "Nouvel extrait", [champLibre("Titre", s, "titre"), h("div", { class: "onde-pleine" }, barres(vue.barres), cadre), h("label", { class: "champ", for: "deb" }, h("span", {}, "Début de l'extrait"), d), h("label", { class: "champ", for: "dur" }, h("span", {}, "Durée"), duree), texte, h("div", { class: "actions" }, essai)], "Utiliser cet extrait", async () => {
-      arret(); if (!s.titre.trim()) throw new Error("Donnez un titre au morceau.");
+      arret(); if (!s.titre.trim()) throw new Error("Donne un titre au morceau.");
       const b = court && s.duree === Math.floor(m.duree) ? fichier : O.couper(m, s.debut, s.duree), o = await O.onde(b, 96);
       const p = ajouterFichier("audio/" + O.nomFichier(s.titre) + "-" + unique() + ".mp3", b), n = { titre: s.titre.trim(), son: p, duree: Math.round(o.duree), onde: o.barres };
       if (cible) Object.assign(cible, n); else C.morceaux.push(n);
@@ -185,11 +186,11 @@
     a = a || {};
     const depart = await O.reduire(source, a.max || 1600), taches = [];
     const c = O.copie(depart), taille = h("input", { type: "range", id: "tflou", min: 2, max: 20, value: 6 });
-    c.className = "retouche"; c.setAttribute("aria-label", "Photo. Touchez un visage pour le flouter.");
+    c.className = "retouche"; c.setAttribute("aria-label", "Photo. Touche un visage pour le flouter.");
     const refaire = () => { c.getContext("2d").drawImage(depart, 0, 0); for (const t of taches) O.flouter(c, ...t); retour.disabled = !taches.length; };
     const retour = bouton("Annuler le dernier flou", () => { taches.pop(); refaire(); }); retour.disabled = true;
     c.addEventListener("click", (e) => { const r = c.getBoundingClientRect(), k = c.width / r.width; taches.push([(e.clientX - r.left) * k, (e.clientY - r.top) * k, (Number(taille.value) / 100) * Math.max(c.width, c.height)]); refaire(); });
-    fenetre(a.nom || "Préparer la photo", [h("p", {}, "Touchez un visage pour le flouter, par exemple celui d'un enfant. Faites-le avant de publier : une photo déjà mise en ligne reste visible dans l’historique public du site, même retirée ou floutée ensuite."), h("div", { class: "cadre-photo" }, c),
+    fenetre(a.nom || "Préparer la photo", [h("p", {}, "Touche un visage pour le flouter, par exemple celui d'un enfant. Fais-le avant de publier : une photo déjà mise en ligne reste visible dans l’historique public du site, même retirée ou floutée ensuite."), h("div", { class: "cadre-photo" }, c),
       h("label", { class: "champ", for: "tflou" }, h("span", {}, "Taille du flou"), taille), h("div", { class: "actions" }, retour)], "Utiliser cette photo", async () => {
       const s = a.recadre ? O.recadrer(c, a.recadre[0], a.recadre[1]) : c, b = await O.enJpeg(s);
       suite(ajouterFichier("images/" + O.nomFichier(a.prefixe || "photo") + "-" + unique() + ".jpg", b), s); change(); afficher();
@@ -227,7 +228,7 @@
     const o = C.ouverture, a = image(o.ordinateur.src, { class: "vignette paysage", style: "object-position:50% " + o.ordinateur.y + "%" });
     return [titre("Phrase d'accroche", "Sous le nom du groupe, en haut du site."), champ("Accroche", o, "accroche", { lignes: 3 }),
       titre("Photo sur ordinateur", "En format paysage. Le filtre violet est ajouté automatiquement."), h("div", { class: "carte" }, a, curseur("Cadrage, de haut en bas", o.ordinateur, "y", { apres: (v) => { a.style.objectPosition = "50% " + v + "%"; } }), h("div", { class: "actions" }, boutonsPhoto(o.ordinateur.src, { prefixe: "fond-scene", max: 2000 }, (s) => { o.ordinateur.src = s; }))),
-      titre("Photo sur téléphone", "En format portrait. Le nom du groupe se place sous les visages."), h("div", { class: "carte" }, h("div", { class: "rang" }, image(o.telephone.src, { class: "vignette portrait" }), h("div", { class: "pile" }, curseur("Hauteur du nom", o.telephone, "nom", { min: 40, max: 110, aide: "Descendez le nom s'il cache un visage. Vérifiez dans l'aperçu Téléphone." }), h("div", { class: "actions" }, boutonsPhoto(o.telephone.src, { prefixe: "fond-groupe" }, (s, c) => { o.telephone.src = s; o.telephone.ratio = Math.round((c.height / c.width) * 10000) / 10000; }))))),
+      titre("Photo sur téléphone", "En format portrait. Le nom du groupe se place sous les visages."), h("div", { class: "carte" }, h("div", { class: "rang" }, image(o.telephone.src, { class: "vignette portrait" }), h("div", { class: "pile" }, curseur("Hauteur du nom", o.telephone, "nom", { min: 40, max: 110, aide: "Descends le nom s'il cache un visage. Vérifie dans l'aperçu Téléphone." }), h("div", { class: "actions" }, boutonsPhoto(o.telephone.src, { prefixe: "fond-groupe" }, (s, c) => { o.telephone.src = s; o.telephone.ratio = Math.round((c.height / c.width) * 10000) / 10000; }))))),
       titre("Texte de booking"), champ("Texte", C, "booker", { lignes: 3 })];
   }
 
@@ -239,7 +240,8 @@
       titre("Formulaires", "Sans clé, les boutons « Envoyer la demande » et « M'inscrire » ouvrent la messagerie du visiteur."), champ("Clé Web3Forms", K, "cleFormulaire", { ecrire: (v) => v.trim(), aide: "Gratuite sur web3forms.com, avec l'adresse du groupe. Les messages arrivent alors directement par e-mail." }),
       titre("Sections affichées"), h("div", { class: "coches" }, [["dates", "Prochaines dates"], ["ecouter", "Extraits"], ["live", "En live"], ["groupe", "Le groupe"], ["booker", "Booking"], ["news", "Inscription par e-mail"]].map(([k, n]) => coche(n, S, k))),
       titre("Google et partage"), champ("Titre du site", C.site, "titre"), champ("Description", C.site, "description", { lignes: 4 }), h("div", { class: "carte" }, h("div", { class: "rang" }, image(C.site.partage, { class: "vignette large" }), h("div", { class: "pile" }, h("p", {}, "Image affichée quand on partage le lien du site."), h("div", { class: "actions" }, bouton("Changer l'image", () => choisir("image/*", false, (f) => photo(f, (s) => { C.site.partage = s; }, { prefixe: "partage", recadre: [1200, 630] }))))))),
-      titre("Versions précédentes", "Reprenez une ancienne version, vérifiez-la dans l'aperçu, puis publiez-la.", bouton("Afficher les versions", (e) => { e.target.disabled = true; historique(hist).catch(echec).finally(() => { e.target.disabled = false; }); })), hist,
+      titre("Versions précédentes", "Reprends une ancienne version, vérifie-la dans l'aperçu, puis publie-la.", bouton("Afficher les versions", (e) => { e.target.disabled = true; historique(hist).catch(echec).finally(() => { e.target.disabled = false; }); })), hist,
+      OUTIL.moi() && [titre("Dans les outils du groupe", "Tu réponds et tu signes en tant que " + OUTIL.moi() + "."), h("div", { class: "actions" }, bouton("Changer de personne", async () => { await sauver(); if (!await OUTIL.changer()) message("Des modifications attendent la connexion. Réessaie une fois en ligne.", null, null, true); }), bouton("Exporter les données", () => OUTIL.exporter()))],
       titre("Mot de passe", "Le même sur tous les appareils. Pour le changer, il faut une nouvelle clé GitHub." + (FIN_CLE ? " La clé actuelle est valable jusqu'au " + FIN_CLE.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) + "." : "")),
       h("div", { class: "actions" }, bouton("Changer le mot de passe", async () => { await sauver(); ecranReglage("changer"); }), bouton("Se déconnecter", quitter))];
   }
@@ -260,9 +262,9 @@
     const H = { Accept: a.brut ? "application/vnd.github.raw+json" : "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
     if (CLE && !a.anonyme) H.Authorization = "Bearer " + CLE;
     try { r = await fetch(API + p, { method: a.methode || "GET", headers: H, body: a.corps ? JSON.stringify(a.corps) : undefined, cache: "no-store" }); }
-    catch { throw new Error("GitHub est injoignable. Vérifiez votre connexion internet."); }
+    catch { throw new Error("GitHub est injoignable. Vérifie ta connexion internet."); }
     if (!r.ok) {
-      const e = new Error(r.status === 401 ? "GitHub refuse la clé : elle est erronée ou expirée." : r.status === 403 || r.status === 404 ? "Cette clé n'a pas accès au site. Vérifiez le dépôt choisi et le droit « Contents : Read and write »." : "GitHub a répondu par une erreur (" + r.status + "). Réessayez dans un instant.");
+      const e = new Error(r.status === 401 ? "GitHub refuse la clé : elle est erronée ou expirée." : r.status === 403 || r.status === 404 ? "Cette clé n'a pas accès au site. Vérifie le dépôt choisi et le droit « Contents : Read and write »." : "GitHub a répondu par une erreur (" + r.status + "). Réessaie dans un instant.");
       e.code = r.status; throw e;
     }
     const f = r.headers.get("github-authentication-token-expiration"); if (f) { const d = new Date(f.replace(" UTC", "Z").replace(" ", "T")); if (!isNaN(d)) FIN_CLE = d; }
@@ -294,8 +296,8 @@
   function ecranEntree(a) {
     const e = h("input", { id: "mdp", type: "password", name: "password", autocomplete: "current-password", autocapitalize: "none" }), d = rester();
     const voir = bouton("Afficher", () => { const v = e.type === "password"; e.type = v ? "text" : "password"; voir.textContent = v ? "Masquer" : "Afficher"; e.focus(); }, { class: "lien" });
-    ecran("Administration du site", null, [compte(), h("div", { class: "champ" }, h("label", { for: "mdp" }, "Mot de passe"), h("div", { class: "secret" }, e, voir)), ligneRester(d)], "Ouvrir", async () => {
-      if (!e.value.trim()) throw new Error("Entrez le mot de passe.");
+    ecran("Espace du groupe", "Le calendrier, les dates, le répertoire, les setlists et le site.", [compte(), h("div", { class: "champ" }, h("label", { for: "mdp" }, "Mot de passe"), h("div", { class: "secret" }, e, voir)), ligneRester(d)], "Ouvrir", async () => {
+      if (!e.value.trim()) throw new Error("Entre le mot de passe.");
       let k = await A.dechiffrer(e.value, a);
       if (!k) { /* le mot de passe vient peut-être de changer */ const b = await accesFrais().catch(() => null); if (b && b.cle !== a.cle) { a = b; k = await A.dechiffrer(e.value, a); } }
       if (!k) throw new Error("Mot de passe incorrect.");
@@ -308,8 +310,8 @@
   const TEXTES = {
     premiere: ["Protéger l'administration", "À faire une seule fois. Ensuite, le mot de passe suffit sur tous les appareils."],
     changer: ["Changer le mot de passe", "L'ancien mot de passe ouvre l'ancienne clé GitHub. Il faut donc aussi une nouvelle clé."],
-    oubli: ["Nouveau mot de passe", "Le mot de passe ne peut pas être retrouvé. Avec votre compte GitHub, vous pouvez en choisir un autre."],
-    expiree: ["Renouveler la clé", "La clé GitHub du site a expiré ou a été supprimée. Créez-en une nouvelle. Vous pouvez garder le même mot de passe."],
+    oubli: ["Nouveau mot de passe", "Le mot de passe ne peut pas être retrouvé. Avec ton compte GitHub, tu peux en choisir un autre."],
+    expiree: ["Renouveler la clé", "La clé GitHub du site a expiré ou a été supprimée. Crée-en une nouvelle. Tu peux garder le même mot de passe."],
   };
   function ecranReglage(cas, a) {
     const connue = cas === "premiere" ? CLE : null, d = rester();
@@ -320,19 +322,19 @@
       !connue && h("section", {}, h("h2", {}, "Clé GitHub"), h("ol", { class: "etapes" }, h("li", {}, h("a", { href: NOUVELLE_CLE, target: "_blank", rel: "noopener" }, "Ouvrir la page de création sur GitHub"), ", déjà remplie."),
         h("li", {}, "Dans « Repository access », choisir ", h("b", {}, "Only select repositories"), ", puis ", h("b", {}, "thecosmicats.github.io"), " et ", h("b", {}, "trouver-des-dates"), "."), h("li", {}, "Cliquer sur ", h("b", {}, "Generate token"), ", copier la clé et la coller ici.")),
         h("label", { class: "champ", for: "cle" }, h("span", {}, "Clé"), k)),
-      h("section", {}, h("h2", {}, "Mot de passe"), h("label", { class: "champ", for: "nouveau" }, h("span", {}, "Mot de passe de l'administration"), m, h("small", {}, "Gardez celui-ci ou écrivez le vôtre, d'au moins 14 caractères. Notez-le avant de continuer.")),
+      h("section", {}, h("h2", {}, "Mot de passe"), h("label", { class: "champ", for: "nouveau" }, h("span", {}, "Mot de passe de l'administration"), m, h("small", {}, "Garde celui-ci ou écris le tien, d'au moins 14 caractères. Note-le avant de continuer.")),
         h("div", { class: "actions" }, copier, bouton("En proposer un autre", () => { m.value = A.proposer(); }))), ligneRester(d),
     ], cas === "premiere" ? "Activer le mot de passe" : "Enregistrer", async () => {
       const cle = connue || k.value.trim(), avant = CLE;
-      if (!cle) throw new Error("Collez d'abord la clé GitHub.");
-      if (!/^github_pat_\w+$/.test(cle)) throw new Error("Ce n'est pas la bonne clé. Elle doit commencer par « github_pat_ » : passez par le lien ci-dessus.");
+      if (!cle) throw new Error("Colle d'abord la clé GitHub.");
+      if (!/^github_pat_\w+$/.test(cle)) throw new Error("Ce n'est pas la bonne clé. Elle doit commencer par « github_pat_ » : passe par le lien ci-dessus.");
       const faible = A.faiblesse(m.value); if (faible) throw new Error(faible);
       CLE = cle;
       try { await verifierCle(); await ecrireAcces(await A.chiffrer(m.value, cle)); }
       catch (x) { CLE = avant; if (connue && x.code === 401) { stock.oublier("cosmicats-cle"); CLE = null; ecranReglage("premiere"); return message("La clé enregistrée sur cet appareil n'est plus valable.", null, null, true); } throw x; }
       retenir(d.checked); await ouvrir();
       if (cas === "premiere") message("Mot de passe activé.");
-      else { const w = fenetre("Dernière étape", [h("p", {}, "Supprimez l'ancienne clé sur GitHub, si elle y est encore. Tant qu'elle existe, l'ancien mot de passe peut encore servir."), h("p", {}, h("a", { href: MES_CLES, target: "_blank", rel: "noopener" }, "Voir mes clés sur GitHub"))], "C'est fait", async () => {}); w.classList.add("simple"); }
+      else { const w = fenetre("Dernière étape", [h("p", {}, "Supprime l'ancienne clé sur GitHub, si elle y est encore. Tant qu'elle existe, l'ancien mot de passe peut encore servir."), h("p", {}, h("a", { href: MES_CLES, target: "_blank", rel: "noopener" }, "Voir mes clés sur GitHub"))], "C'est fait", async () => {}); w.classList.add("simple"); }
     });
     if (cas === "changer" || cas === "oubli") f.append(h("p", { class: "oubli" }, bouton("Revenir", () => (cas === "oubli" ? ecranEntree(a) : ouvrir().catch(panne)), { class: "lien" })));
   }
@@ -342,7 +344,28 @@
     const k = await api("/git/commits", { methode: "POST", corps: { message: "Administration : mot de passe", tree: t.sha, parents: [tete] } });
     await api("/git/refs/heads/" + BRANCHE, { methode: "PATCH", corps: { sha: k.sha, force: false } });
   }
-  async function quitter() { await sauver(); stock.oublier("cosmicats-cle"); location.reload(); }
+  async function quitter() {
+    if (OUTIL && !await OUTIL.envoyer()) return message("Des modifications attendent la connexion. Réessaie une fois en ligne.", null, null, true);
+    await sauver(); stock.oublier("cosmicats-cle"); location.reload();
+  }
+
+  /* ---------- Outils du groupe ---------- */
+  let hote = null, OUTIL = null, attendues = 0; // attendues : dates du calendrier sans réponse de la personne
+  function badge(n) { attendues = n; const e = $("#attendues"); if (e) { e.textContent = n || ""; e.title = n ? n + " sans réponse de ta part" : ""; } }
+  /* Un concert du calendrier dans les « Prochaines dates » du site : relié par « agenda », l'identifiant du concert. */
+  const simple = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const surSite = (c) => C.concerts.find((x) => x.agenda === c.id) || C.concerts.find((x) => !x.agenda && x.date === c.date && simple(x.lieu) === simple(c.nom));
+  const pourSite = (c) => ({ date: c.date, heure: (c.heure || "").replace(":", "h"), lieu: c.nom, ville: c.ville || "" });
+  const site = {
+    etat(c) { const x = surSite(c), n = pourSite(c); return !x ? "" : Object.keys(n).every((k) => (x[k] || "") === n[k]) ? "pareil" : "change"; },
+    mettre(c) { const x = surSite(c), n = Object.assign(pourSite(c), { agenda: c.id }); if (x) Object.assign(x, n); else C.concerts.push(Object.assign({ lien: "", note: "" }, n)); change(); },
+    retirer(c) { const x = surSite(c); if (x) C.concerts.splice(C.concerts.indexOf(x), 1); change(); },
+  };
+  function outil() {
+    return { site, badge, titre: (t) => { document.title = t + " · The Cosmicats"; }, membres: () => C.membres.map((m) => m.prenom).filter(Boolean),
+      /* la clé ne marche plus, sans doute parce que le mot de passe a changé ailleurs */
+      cleRefusee: async () => { if (!$("#vue")) return; await sauver(); stock.oublier("cosmicats-cle"); location.reload(); } };
+  }
 
   /* ---------- Vérifications et publication ---------- */
   function problemes() {
@@ -361,7 +384,11 @@
   async function publier(forcer) {
     if (enCours) return;
     if (!CLE) return quitter();
-    const p = problemes(); if (p.length) { onglet = p[0][0]; if (p[0][0] === "dates") ouvert = C.concerts.find((x) => !x.date || !x.lieu.trim()) || ouvert; afficher(); return message(p[0][1], null, null, true); }
+    const p = problemes(); if (p.length) {
+      history.replaceState(null, "", "#" + p[0][0]); venir();
+      if (p[0][0] === "dates") { ouvert = C.concerts.find((x) => !x.date || !x.lieu.trim()) || null; afficher(); }
+      return message(p[0][1], null, null, true);
+    }
     enCours = true; const quoi = changees(); etape("Enregistrement sur GitHub…");
     try {
       const tete = (await api("/git/ref/heads/" + BRANCHE)).object.sha;
@@ -382,11 +409,11 @@
       const k = await api("/git/commits", { methode: "POST", corps: { message: "Site : " + (quoi.join(", ") || "mise à jour"), tree: t.sha, parents: [tete] } });
       await api("/git/refs/heads/" + BRANCHE, { methode: "PATCH", corps: { sha: k.sha, force: false } });
       TETE = k.sha; C = envoi; BASE = clone(envoi); ouvert = null; await brouillon("effacer"); enCours = false; afficher(); barre(); attendre(envoi.version);
-    } catch (e) { enCours = false; barre(); echec(e.code === 422 || e.code === 409 ? new Error("Quelqu'un vient de publier en même temps. Appuyez de nouveau sur Publier.") : e); }
+    } catch (e) { enCours = false; barre(); echec(e.code === 422 || e.code === 409 ? new Error("Quelqu'un vient de publier en même temps. Appuie de nouveau sur Publier.") : e); }
   }
   function conflit(la, tete) {
     const d = h("dialog", { "aria-label": "Le site a changé" }), fin = () => fermer(d);
-    d.append(h("div", { class: "fen-tete" }, h("h2", {}, "Le site a changé entre-temps"), icone("croix", "Fermer", fin)), h("div", { class: "fen-corps" }, h("p", {}, "Une autre personne, ou un autre appareil, a publié depuis que vous avez ouvert cette page. Publier votre version remplacerait ses modifications.")),
+    d.append(h("div", { class: "fen-tete" }, h("h2", {}, "Le site a changé entre-temps"), icone("croix", "Fermer", fin)), h("div", { class: "fen-corps" }, h("p", {}, "Une autre personne, ou un autre appareil, a publié depuis que tu as ouvert cette page. Publier ta version remplacerait ses modifications.")),
       h("div", { class: "fen-pied" }, bouton("Prendre sa version", () => { fin(); BASE = clone(la); C = la; TETE = tete; FICHIERS.clear(); change(); afficher(); message("Version en ligne chargée."); }), bouton("Remplacer par la mienne", () => { fin(); publier(true); }, { class: "btn danger" })));
     document.body.append(d); d.showModal();
   }
@@ -432,11 +459,19 @@
   function fermerApercu() { $(".apercu").classList.remove("plein"); $(".fermer-apercu").hidden = true; document.body.classList.remove("bloque"); }
 
   /* ---------- Page ---------- */
-  const ONGLETS = [["dates", "Dates", vueDates], ["ecouter", "Extraits", vueEcouter], ["live", "Vidéos et photos", vueLive], ["groupe", "Le groupe", vueGroupe], ["ouverture", "Ouverture", vueOuverture], ["reglages", "Réglages", vueReglages]];
+  const ONGLETS = [["dates", "Prochaines dates", vueDates], ["ecouter", "Extraits", vueEcouter], ["live", "Vidéos et photos", vueLive], ["groupe", "Le groupe", vueGroupe], ["ouverture", "Ouverture", vueOuverture], ["reglages", "Réglages", vueReglages]];
+  const OUTILS = [["trouver", [h("span", { class: "long" }, "Trouver des dates"), h("span", { class: "bref" }, "Dates")]], ["agenda", "Calendrier"], ["repertoire", "Répertoire"], ["setlists", "Setlists"]];
+  const FAMILLES = [["outils", "S'organiser", OUTILS], ["site", "Le site web", ONGLETS]];
+  const estOutil = (k) => OUTILS.some(([x]) => x === k);
+  const lien = ([k, n]) => h("a", { href: "#" + k, "data-onglet": k }, [n].flat().map((x) => (x.cloneNode ? x.cloneNode(true) : x)), k === "agenda" && h("small", { id: "attendues" }));
+  /* Sur ordinateur, les deux familles sont l'une sous l'autre. Sur téléphone, on passe de l'une à l'autre en haut. */
+  const menu = () => h("nav", { "aria-label": "Rubriques" }, h("div", { class: "familles" }, FAMILLES.map(([k, n, l]) => h("a", { href: "#" + l[0][0], "data-vers": k }, n))),
+    FAMILLES.map(([k, n, l]) => h("div", { class: "famille", "data-famille": k }, h("p", {}, n), l.map(lien))));
   function etape(t) { const b = $("#etat"); b.replaceChildren(h("span", { class: "tourne" }), t); $("#publier").disabled = true; }
   function barre() {
     if (enCours || !$("#etat")) return;
-    const m = modifie(), q = m ? changees() : [], e = $("#etat"); $("#publier").disabled = !m; $("#annuler").hidden = !m; 
+    const m = modifie(), q = m ? changees() : [], e = $("#etat"), cachee = estOutil(onglet) && !m && !publie;
+    $(".barre").hidden = cachee; document.body.classList.toggle("sans-barre", cachee); $("#publier").disabled = !m; $("#annuler").hidden = !m; 
     if (m) { publie = false; e.replaceChildren(h("b", {}, "Modifications non publiées"), h("span", {}, q.join(", "))); }
     else if (publie === "attente") e.replaceChildren(h("span", { class: "tourne" }), "Enregistré. Mise en ligne en cours, environ une minute…");
     else if (publie === "fait") e.replaceChildren(h("b", {}, "C'est en ligne."), h("a", { href: SITE + "?" + Date.now(), target: "_blank", rel: "noopener" }, "Voir le site"));
@@ -445,10 +480,26 @@
   }
   function afficher() {
     const y = scrollY, v = $("#vue"); if (!v) return;
+    const f = estOutil(onglet) ? "outils" : "site";
     for (const b of document.querySelectorAll("[data-onglet]")) { const la = b.dataset.onglet === onglet; if (la) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
-    v.replaceChildren(...[ONGLETS.find(([k]) => k === onglet)[2]()].flat(3).filter(Boolean)); scrollTo(0, y); barre();
+    for (const b of document.querySelectorAll("[data-famille]")) b.classList.toggle("la", b.dataset.famille === f);
+    for (const b of document.querySelectorAll("[data-vers]")) { if (b.dataset.vers === f) { b.setAttribute("aria-current", "true"); b.href = "#" + onglet; } else b.removeAttribute("aria-current"); }
+    document.body.classList.toggle("en-outil", f === "outils"); v.hidden = f === "outils"; hote.hidden = !v.hidden;
+    if (v.hidden) { v.replaceChildren(); OUTIL.peindre(); return barre(); }
+    const [, nom, vue] = ONGLETS.find(([k]) => k === onglet); document.title = nom + " · The Cosmicats";
+    v.replaceChildren(...[vue()].flat(3).filter(Boolean)); scrollTo(0, y); barre();
   }
-  function aller(k) { onglet = k; ouvert = null; lecteur.pause(); joue = null; afficher(); scrollTo(0, 0); viser(); const b = $('[data-onglet="' + k + '"]'); if (b) b.scrollIntoView({ inline: "center", block: "nearest" }); try { history.replaceState(null, "", "#" + k); } catch { /* rien */ } }
+  /* L'adresse de la page dit où l'on est : #agenda, #setlist-abc, #reglages… Le bouton « précédent » marche donc partout. */
+  const lire = (a) => { const k = a.replace(/^#/, ""); return ONGLETS.some(([x]) => x === k) ? k : window.Outil.rubrique(k); };
+  function aller(k) { if (location.hash === "#" + k) venir(); else location.hash = k; }
+  function venir() {
+    const k = lire(location.hash); if (!k || !$("#vue")) return;
+    onglet = k; ouvert = null; lecteur.pause(); joue = null; stock.ecrire("cosmicats-rubrique", k, true);
+    if (!estOutil(k)) OUTIL.quitter();
+    if ($(".apercu.plein")) fermerApercu();
+    afficher(); if (estOutil(k)) OUTIL.aller(); else { scrollTo(0, 0); viser(); }
+    const b = $(".famille.la [aria-current]"); if (b) b.scrollIntoView({ inline: "center", block: "nearest" });
+  }
   function toutAnnuler() {
     const x = C, f = new Map(FICHIERS); C = clone(BASE); FICHIERS.clear(); ouvert = null; change(); afficher();
     message("Modifications effacées.", () => { C = x; f.forEach((v, k) => FICHIERS.set(k, v)); change(); afficher(); });
@@ -472,13 +523,15 @@
     }
     FICHIERS.clear(); document.body.classList.remove("ferme");
     BASE = contenu; C = clone(contenu);
-    const demande = location.hash.slice(1); if (ONGLETS.some(([k]) => k === demande)) onglet = demande;
+    if (!lire(location.hash)) history.replaceState(null, "", "#" + (lire(stock.lire("cosmicats-rubrique") || "") || "agenda"));
+    if (!hote) hote = h("section", { id: "outil", hidden: true });
     $("#app").replaceChildren(
-      h("header", {}, h("div", { class: "haut" }, h("h1", {}, "The Cosmicats", h("span", {}, "Administration")), h("div", { class: "haut-liens" }, bouton("Réglages", () => aller("reglages"), { class: "lien haut-reglages", "data-onglet": "reglages" }), bouton("Se déconnecter", quitter, { class: "lien" }))), h("nav", { "aria-label": "Rubriques" }, ONGLETS.map(([k, n]) => h("button", { type: "button", "data-onglet": k, onclick: () => aller(k) }, n)), h("a", { href: "trouver/" }, "Trouver des dates"), h("a", { href: "trouver/#agenda" }, "Calendrier"), h("a", { href: "trouver/#repertoire" }, "Répertoire"), h("a", { href: "trouver/#setlists" }, "Setlists"))),
-      h("main", { id: "vue" }), h("aside", { class: "apercu", "aria-label": "Aperçu" }, bouton("Fermer l'aperçu", fermerApercu, { class: "btn fermer-apercu", hidden: true }), blocApercu()),
+      h("header", {}, h("div", { class: "haut" }, h("h1", {}, "The Cosmicats", h("span", {}, "Espace du groupe")), h("div", { class: "haut-liens" }, h("a", { href: "#reglages", class: "lien haut-reglages", "data-onglet": "reglages" }, "Réglages"), bouton("Se déconnecter", quitter, { class: "lien" }))), menu()),
+      h("main", { id: "vue" }), hote, h("aside", { class: "apercu", "aria-label": "Aperçu" }, bouton("Fermer l'aperçu", fermerApercu, { class: "btn fermer-apercu", hidden: true }), blocApercu()),
       h("div", { class: "barre" }, h("div", { id: "etat" }), h("div", { class: "barre-actions" }, bouton("Tout annuler", toutAnnuler, { id: "annuler", class: "lien", hidden: true }), bouton("Aperçu", apercuPlein, { class: "btn voir-apercu" }), bouton("Publier", () => publier(), { id: "publier", class: "btn or" }))));
-    afficher(); apercu();
-    if (!pret) { pret = true; addEventListener("resize", cadrer);
+    if (!OUTIL) OUTIL = window.Outil.monter(hote, outil());
+    badge(attendues); venir();
+    if (!pret) { pret = true; addEventListener("resize", cadrer); addEventListener("hashchange", venir);
     addEventListener("beforeunload", (e) => { if (enCours) e.preventDefault(); });
     addEventListener("keydown", (e) => { if (e.key === "Escape" && $(".apercu.plein")) fermerApercu(); }); }
 
@@ -486,10 +539,10 @@
     const b = await brouillon("lire");
     if (b && b.contenu && sansVersion(b.contenu) !== sansVersion(BASE)) {
       const prendre = () => { C = b.contenu; FICHIERS.clear(); for (const [p, f] of b.fichiers || []) ajouterFichier(p, f); change(); afficher(); };
-      if (b.version === BASE.version) { prendre(); message("Vos modifications non publiées ont été reprises."); }
+      if (b.version === BASE.version) { prendre(); message("Tes modifications non publiées ont été reprises."); }
       else message("Un brouillon du " + new Date(b.quand).toLocaleDateString("fr-FR") + " existe, mais le site a changé depuis.", prendre, "Le reprendre");
     }
   }
-  const panne = (e) => { $("#app").replaceChildren(h("p", { class: "attente" }, "Le contenu du site n'a pas pu être chargé. Vérifiez votre connexion, puis rechargez la page.")); console.error(e); };
+  const panne = (e) => { $("#app").replaceChildren(h("p", { class: "attente" }, "Le contenu du site n'a pas pu être chargé. Vérifie ta connexion, puis recharge la page.")); console.error(e); };
   demarrer().catch(panne);
 })();

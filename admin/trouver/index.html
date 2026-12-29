@@ -1,78 +1,12 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; font-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org; connect-src 'self' https://api.github.com https://tiles.openfreemap.org; media-src https:; worker-src blob:; child-src blob:; base-uri 'none'; form-action 'none'">
-<meta name="referrer" content="no-referrer">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#141545">
-<title>Trouver des dates · The Cosmicats</title>
-<link rel="icon" href="../../images/icone.png">
-<link rel="apple-touch-icon" href="../../images/icone-iphone.png">
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
-<link rel="stylesheet" href="style.css?v=958feb25">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Espace du groupe · The Cosmicats</title>
+<script src="ancienne-adresse.js"></script>
 </head>
-<body>
-<header class="barre">
-  <div class="groupe"><span class="blason" id="blason"></span><span id="groupe-nom"></span></div>
-  <nav class="parties" aria-label="Rubriques">
-    <a href="#" data-partie="dates">Dates</a>
-    <a href="#agenda" data-partie="agenda">Calendrier<small id="n-agenda"></small></a>
-    <a href="#repertoire" data-partie="repertoire">Répertoire</a>
-    <a href="#setlists" data-partie="setlists">Setlists</a>
-  </nav>
-  <button class="rond" type="button" data-a="menu-donnees" aria-label="Mes données" aria-haspopup="menu"></button>
-</header>
-<main>
-<div id="s-dates">
-  <div class="tete">
-    <div>
-      <p class="sur" id="retards" hidden></p>
-      <h1>Trouver des dates</h1>
-    </div>
-    <button class="btn or" type="button" data-a="nouvelle" id="btn-nouvelle"></button>
-  </div>
-  <div class="bulle" id="bulle" role="note" hidden>
-    <p>Les lieux où jouer autour de chez vous, sur une carte. Tu les mets dans tes pistes et tu suis tes démarchages jusqu'au concert.</p>
-    <button class="btn" type="button" data-a="compris">C'est compris</button>
-  </div>
-  <div class="onglets" role="tablist">
-    <button type="button" role="tab" id="o-carte" aria-controls="p-carte" data-a="onglet" data-id="carte">Où jouer</button>
-    <button type="button" role="tab" id="o-pistes" aria-controls="p-pistes" data-a="onglet" data-id="pistes">Mes pistes <small id="n-pistes"></small></button>
-  </div>
-  <section id="p-carte" role="tabpanel" aria-labelledby="o-carte">
-    <div class="filtres" id="filtres"></div>
-    <div class="duo">
-      <section class="liste" id="liste" aria-label="Les lieux"></section>
-      <div class="carte-boite">
-        <div id="carte"></div>
-        <div class="zoom">
-          <button type="button" data-a="zoom" data-id="1" aria-label="Zoomer">+</button>
-          <button type="button" data-a="zoom" data-id="-1" aria-label="Dézoomer">−</button>
-        </div>
-        <p class="carte-err" id="carte-err" hidden>La carte ne répond pas. Vérifie ta connexion ; la liste, elle, reste utilisable.</p>
-      </div>
-    </div>
-  </section>
-  <section id="p-pistes" role="tabpanel" aria-labelledby="o-pistes" hidden></section>
-</div>
-<div id="s-agenda" hidden></div>
-<div id="s-repertoire" hidden></div>
-<div id="s-setlists" hidden></div>
-<div id="s-setlist" hidden></div>
-</main>
-<div id="feuilles"></div>
-<div id="toasts" role="status" aria-live="polite"></div>
-<input type="file" id="fichier" accept="application/json,.json" hidden>
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
-<script src="icones.js?v=47ad3308"></script>
-<script src="etat.js?v=f269f666"></script>
-<script src="repertoire.js?v=b31713ba"></script>
-<script src="agenda.js?v=c8f3ba63"></script>
-<script src="app.js?v=b3be8831"></script>
-<script src="../acces.js?v=2"></script>
-<script src="depot.js?v=ac03776e"></script>
-<script src="partage.js?v=d831bfd3"></script>
-</body>
+<body><p>Les outils du groupe sont maintenant dans <a href="../#trouver">l'espace du groupe</a>.</p></body>
 </html>

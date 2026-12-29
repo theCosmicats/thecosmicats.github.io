@@ -7,7 +7,7 @@ window.OUTILS = (() => {
     if (window.createImageBitmap) { try { return await createImageBitmap(blob, { imageOrientation: "from-image" }); } catch { /* on tente la balise img */ } }
     const u = URL.createObjectURL(blob), i = new Image();
     try { i.src = u; await i.decode(); return i; }
-    catch { throw new Error("Ce fichier n'est pas une photo lisible. Essayez en JPEG ou PNG."); }
+    catch { throw new Error("Ce fichier n'est pas une photo lisible. Essaie en JPEG ou PNG."); }
     finally { setTimeout(() => URL.revokeObjectURL(u), 5000); }
   }
   /* Réduit la photo. La redessiner retire aussi la position GPS et les autres données cachées. */
@@ -61,7 +61,7 @@ window.OUTILS = (() => {
   }
   async function ouvrirMp3(blob) {
     const o = new Uint8Array(await blob.arrayBuffer()), f = trames(o);
-    if (f.liste.length < 40) throw new Error("Ce fichier n'est pas un MP3 lisible. Exportez le morceau en MP3, puis réessayez.");
+    if (f.liste.length < 40) throw new Error("Ce fichier n'est pas un MP3 lisible. Exporte le morceau en MP3, puis réessaie.");
     return { octets: o, ...f };
   }
   function couper(m, debut, duree) {

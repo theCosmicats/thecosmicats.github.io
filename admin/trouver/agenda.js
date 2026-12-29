@@ -11,7 +11,6 @@ window.Agenda = outil => {
   const FILTRES = { tout: 'Tout', concert: 'Concerts', repet: 'Répètes', evt: 'Événements' };
   const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
   const vue = { mois: auj().slice(0, 7), filtre: 'tout' };
-  let noms = [];
 
   /* ---------- Dates ---------- */
   const midi = d => new Date(d + 'T12:00');
@@ -59,7 +58,7 @@ window.Agenda = outil => {
   const nomsAbsents = (a, b) => [...new Set(absents(a, b).map(x => x.qui))];
 
   /* ---------- Présences ---------- */
-  const membres = () => [...new Set([...noms, moi])];
+  const membres = () => [...new Set([...partage.membres(), moi])]; // les musiciens affichés sur le site
   const reponse = (x, qui) => x.o['r_' + qui] || (nomsAbsents(x.date, x.au || x.date).includes(qui) ? 'non' : '') || (x.serie && x.serie['r_' + qui]) || '';
   const presences = x => { const p = { oui: [], non: [], '': [] }; membres().forEach(m => p[reponse(x, m)].push(m)); return p; };
   const liste = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1];
@@ -104,6 +103,13 @@ window.Agenda = outil => {
   const travail = x => (x.o.morceaux || []).map(id => etat().morceaux.find(m => m.id === id)).filter(Boolean);
   const ligneSet = x => { const s = setlist(x); return ligne('ag-setlist', x, 'liste', s ? s.nom : 'Choisir une setlist', s ? `${s.items.filter(i => i.m).length} morceaux` : '', s ? 'Ouvrir ou changer' : '', 'aria-haspopup="menu"'); };
   const fMorceaux = ref => ({ ref, rendu: () => { const x = trouver(ref); if (!x) return null; const la = new Set(x.o.morceaux || []); return { sur: x.nom, titre: 'À retravailler', corps: etat().morceaux.filter(m => !m.essai).sort((a, b) => (a.niveau || 0) - (b.niveau || 0) || a.titre.localeCompare(b.titre, 'fr')).map(m => coche('ag-morceau', m.id, la.has(m.id), '', m.titre, m.artiste || '')).join('') || '<p class="doux">Le répertoire est vide.</p>', pied: '<button class="btn or large" type="button" data-a="fermer">Terminé</button>' }; } });
+  /* « Prochaines dates » du site public. L'administration garde la main : rien n'est en ligne avant « Publier ». */
+  const surSite = x => {
+    const la = partage.site.etat(x.o), pret = !x.annule && !x.option;
+    if (x.date < auj() || (!la && !pret)) return '';
+    const note = !la ? 'Il s\'ajoute aux « Prochaines dates », à publier ensuite' : !pret ? `Encore sur le site alors qu'il est ${x.annule ? 'annulé' : 'à confirmer'}` : la === 'change' ? 'La date, l\'heure ou le lieu ont changé depuis' : 'Dans les « Prochaines dates »';
+    return `<h3 class="ag-sec">Sur le site</h3>${coche('ag-site', x.ref, !!la, 'asso', 'Afficher ce concert', note)}${la === 'change' && pret ? `<button class="btn contour" type="button" data-a="ag-site-maj" data-id="${esc(x.ref)}">Mettre à jour sur le site</button>` : ''}`;
+  };
   const fVoir = ref => ({ ref, rendu: () => {
     const x = trouver(ref); if (!x) return null;
     const o = x.o, passe = (x.au || x.date) < auj(), ab = nomsAbsents(x.date, x.au || x.date), l = x.genre === 'concert' && lieux().get(o.lieu);
@@ -123,6 +129,7 @@ window.Agenda = outil => {
         ${c.tel ? `<a class="rg" href="${esc(telHref(c.tel))}"><span class="vig">${ico('tel')}</span><span><b>${esc(c.tel)}</b></span><span class="fin">Appeler</span></a>` : ''}
         ${l ? `<button class="rg" type="button" data-a="lieu" data-id="${esc(l.id)}"><span class="vig">${ico(l.type || 'autre')}</span><span><b>La fiche du lieu</b><em>Contacts, avis, notes</em></span>${ico('droite', 16)}</button>` : ''}
         <h3 class="ag-sec">Notes</h3>${ligne('ag-texte', x, 'note', o.notes ? 'À savoir' : 'Ajouter une note', o.notes, o.notes ? 'Modifier' : '', 'data-c="notes"')}
+        ${surSite(x)}
         ${x.annule ? '' : `<h3 class="ag-sec">Prévenir</h3>${ligne('ag-message', x, 'envoi', 'Envoyer le récap au groupe', 'Horaires, adresse et déroulé', '')}`}` };
     }
     const p = presences(x), mienne = reponse(x, moi), groupe = (t, ms, cls) => ms.length ? `<p class="ag-ligne"><span>${t}</span><b class="${cls}">${esc(liste(ms))}</b></p>` : '';
@@ -184,7 +191,7 @@ window.Agenda = outil => {
       return [`${x.option ? 'Date à confirmer' : 'Concert'} : ${x.nom}, ${quand}`, adr, (x.o.route || []).length ? '\n' + [...x.o.route].sort((a, b) => minutes(a.h) - minutes(b.h)).map(e => `${h(e.h)} : ${e.t}`).join('\n') : '', setlist(x) ? `Setlist : ${setlist(x).nom}` : '', ...Object.entries(PLACE).filter(([k]) => !['adresse', 'cachet'].includes(k) && p[k]).map(([k, t]) => `${t} : ${p[k]}`)].filter(Boolean).join('\n');
     }
     const m = presences(x)[''];
-    return [`${x.nom} : ${quand}${x.ville ? `, ${x.ville}` : ''}.`, (p => p ? `Au programme : ${p}` : '')([setlist(x) && setlist(x).nom, ...travail(x).map(k => k.titre), x.o.programme].filter(Boolean).join(', ')), m.length ? `${liste(m)}, vous venez ?`.replace('vous venez', m.length > 1 ? 'vous venez' : 'tu viens') : '', partage && /^https:/.test(location.protocol) ? `Réponds ici : ${location.origin}${location.pathname}#agenda` : ''].filter(Boolean).join('\n');
+    return [`${x.nom} : ${quand}${x.ville ? `, ${x.ville}` : ''}.`, (p => p ? `Au programme : ${p}` : '')([setlist(x) && setlist(x).nom, ...travail(x).map(k => k.titre), x.o.programme].filter(Boolean).join(', ')), m.length ? `${liste(m)}, vous venez ?`.replace('vous venez', m.length > 1 ? 'vous venez' : 'tu viens') : '', /^https:/.test(location.protocol) ? `Réponds ici : ${location.origin}${location.pathname}#agenda` : ''].filter(Boolean).join('\n');
   }
   const fMessage = ref => ({ fixe: true, saisie: true, rendu: () => ({ sur: trouver(ref).nom, titre: 'Le message', corps: `<form id="f-ag" data-f="ag-message"><label class="ch">Message<textarea class="long" name="m">${esc(texteMessage(trouver(ref)))}</textarea></label></form>`, pied: '<div class="actions" style="margin:0"><button class="btn" type="button" data-a="ag-copier">Copier</button><button class="btn or" style="flex:1" type="submit" form="f-ag">Ouvrir WhatsApp</button></div>' }) });
 
@@ -207,7 +214,7 @@ window.Agenda = outil => {
 
   /* ---------- Actions ---------- */
   const poser = (o, k, v) => { if (v === '' || v === undefined || v === null) delete o[k]; else o[k] = v; };
-  const signe = partage ? { par: moi } : {};
+  const signe = { par: moi };
   const fermerTout = n => { while (n-- > 0) fermer(); };
   const items = d => [['cafe-concert', 'Concert', '', () => ouvrir(fSaisie('concert', { d }))], ['reveil', 'Répète', 'Une fois ou chaque semaine', () => ouvrir(fSaisie('repet', { d }))], ['asso', 'Événement', 'Séance photo, réunion, repas', () => ouvrir(fSaisie('evt', { d }))], ['x', 'Pas dispo', 'Une absence, seulement la tienne', () => ouvrir(fAbsent(d))]];
   const actif = f => { const x = trouver(f.ref); if (!x) toast('Cette date vient d\'être retirée.'); return x; };
@@ -225,6 +232,8 @@ window.Agenda = outil => {
       if (!l.length) return toast('Aucune setlist pour l\'instant. Crée-la dans « Setlists ».');
       menu(b, [...(s ? [['droite', `Ouvrir « ${s.nom} »`, '', () => { location.hash = '#setlist-' + s.id; }]] : []), ...l.filter(k => k !== s).map(k => ['liste', k.nom, '', () => choisir(k.id)]), ...(s ? [['x', 'Sans setlist', '', () => choisir('')]] : [])]);
     },
+    'ag-site': b => { const x = trouver(b.dataset.id); if (!x) return; if (partage.site.etat(x.o)) { partage.site.retirer(x.o); toast('Retiré du site, à publier'); } else { partage.site.mettre(x.o); toast('Ajouté au site, à publier'); } partage.repeindre(); },
+    'ag-site-maj': b => { const x = trouver(b.dataset.id); if (!x) return; partage.site.mettre(x.o); toast('Date du site mise à jour, à publier'); partage.repeindre(); },
     'ag-morceaux': b => ouvrir(fMorceaux(b.dataset.id)), 'ag-morceau': b => { const x = trouver(haute().ref), id = b.dataset.id; if (!x) return; defaire(() => { const o = ecrire(x), l = o.morceaux || []; poser(o, 'morceaux', l.includes(id) ? l.filter(k => k !== id) : [...l, id]); if (o.morceaux && !o.morceaux.length) delete o.morceaux; }); },
     'ag-type': b => { const x = trouver(b.dataset.id), u = defaire(() => { x.o.route = ROUTE.map(([a, t]) => ({ id: uid('e'), h: a, t })); }); toast('Déroulé type ajouté, règle les heures', 'Annuler', u); },
     'ag-etape-retire': () => { const f = haute(), x = actif(f); fermer(); if (!x) return; const u = defaire(() => { x.o.route = (x.o.route || []).filter(e => e.id !== f.etape); }); toast('Étape retirée', 'Annuler', u); },
@@ -301,12 +310,5 @@ window.Agenda = outil => {
 
   let zone = null;
   const dessiner = () => zone && !zone.hidden && peindre(zone);
-  /* Les prénoms : les comptes du groupe s'il y en a, sinon les membres affichés sur le site. */
-  const charger = async () => {
-    const m = partage && partage.membres ? partage.membres() : [];
-    if (m.length) noms = m; else if (partage) { try { noms = ((await fetch('../../contenu.json', { cache: 'no-cache' }).then(r => r.json())).membres || []).map(k => k.prenom).filter(Boolean); } catch { noms = []; } }
-    dessiner();
-  };
-  charger();
   return { A, FORM, surveiller, peindre: el => { zone = el; peindre(el); }, attente: () => entre(auj(), plus(auj(), 30)).filter(x => x.genre !== 'concert' && !x.annule && !reponse(x, moi)).length };
 };
