@@ -318,7 +318,7 @@
     const copier = bouton("Copier", async () => { try { await navigator.clipboard.writeText(m.value); copier.textContent = "Copié"; setTimeout(() => { copier.textContent = "Copier"; }, 2000); } catch { m.select(); } });
     const f = ecran(...TEXTES[cas], [
       !connue && h("section", {}, h("h2", {}, "Clé GitHub"), h("ol", { class: "etapes" }, h("li", {}, h("a", { href: NOUVELLE_CLE, target: "_blank", rel: "noopener" }, "Ouvrir la page de création sur GitHub"), ", déjà remplie."),
-        h("li", {}, "Dans « Repository access », choisir ", h("b", {}, "Only select repositories"), ", puis ", h("b", {}, "thecosmicats.github.io"), "."), h("li", {}, "Cliquer sur ", h("b", {}, "Generate token"), ", copier la clé et la coller ici.")),
+        h("li", {}, "Dans « Repository access », choisir ", h("b", {}, "Only select repositories"), ", puis ", h("b", {}, "thecosmicats.github.io"), " et ", h("b", {}, "trouver-des-dates"), "."), h("li", {}, "Cliquer sur ", h("b", {}, "Generate token"), ", copier la clé et la coller ici.")),
         h("label", { class: "champ", for: "cle" }, h("span", {}, "Clé"), k)),
       h("section", {}, h("h2", {}, "Mot de passe"), h("label", { class: "champ", for: "nouveau" }, h("span", {}, "Mot de passe de l'administration"), m, h("small", {}, "Gardez celui-ci ou écrivez le vôtre, d'au moins 14 caractères. Notez-le avant de continuer.")),
         h("div", { class: "actions" }, copier, bouton("En proposer un autre", () => { m.value = A.proposer(); }))), ligneRester(d),
@@ -474,7 +474,7 @@
     BASE = contenu; C = clone(contenu);
     const demande = location.hash.slice(1); if (ONGLETS.some(([k]) => k === demande)) onglet = demande;
     $("#app").replaceChildren(
-      h("header", {}, h("div", { class: "haut" }, h("h1", {}, "The Cosmicats", h("span", {}, "Administration")), bouton("Se déconnecter", quitter, { class: "lien" })), h("nav", { "aria-label": "Rubriques" }, ONGLETS.map(([k, n]) => h("button", { type: "button", "data-onglet": k, onclick: () => aller(k) }, n)))),
+      h("header", {}, h("div", { class: "haut" }, h("h1", {}, "The Cosmicats", h("span", {}, "Administration")), bouton("Se déconnecter", quitter, { class: "lien" })), h("nav", { "aria-label": "Rubriques" }, ONGLETS.map(([k, n]) => h("button", { type: "button", "data-onglet": k, onclick: () => aller(k) }, n)), h("a", { href: "trouver/" }, "Trouver des dates"))),
       h("main", { id: "vue" }), h("aside", { class: "apercu", "aria-label": "Aperçu" }, bouton("Fermer l'aperçu", fermerApercu, { class: "btn fermer-apercu", hidden: true }), blocApercu()),
       h("div", { class: "barre" }, h("div", { id: "etat" }), h("div", { class: "barre-actions" }, bouton("Tout annuler", toutAnnuler, { id: "annuler", class: "lien", hidden: true }), bouton("Aperçu", apercuPlein, { class: "btn voir-apercu" }), bouton("Publier", () => publier(), { id: "publier", class: "btn or" }))));
     afficher(); apercu();

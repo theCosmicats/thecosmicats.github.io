@@ -23,9 +23,10 @@ a{color:var(--violet)}
 .haut h1 span{font-size:14px;font-weight:400;letter-spacing:0;color:#c9c8e6}
 #app nav{display:flex;overflow-x:auto;scrollbar-width:none;padding:0 calc(var(--d) - 10px) 0 calc(var(--g) - 10px)}
 #app nav::-webkit-scrollbar{display:none}
-#app nav button{flex:none;min-height:46px;padding:0 10px;border:0;border-bottom:3px solid transparent;background:none;color:#c9c8e6;cursor:pointer;white-space:nowrap}
-#app nav button[aria-current]{border-color:var(--or);color:#fff;font-weight:600}
-#app nav button:focus-visible{outline-color:var(--or);outline-offset:-3px}
+#app nav :is(button,a){flex:none;min-height:46px;padding:0 10px;border:0;border-bottom:3px solid transparent;background:none;color:#c9c8e6;cursor:pointer;white-space:nowrap}
+#app nav a{display:flex;align-items:center;text-decoration:none}
+#app nav :is(button,a)[aria-current]{border-color:var(--or);color:#fff;font-weight:600}
+#app nav :is(button,a):focus-visible{outline-color:var(--or);outline-offset:-3px}
 
 /* Mot de passe */
 body.ferme{padding-bottom:0;background:var(--nuit)}
@@ -194,7 +195,7 @@ dialog #messages{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto}
   .haut h1 span{display:block}
   .haut .lien{order:2;margin:auto 0 18px;padding:0 24px;text-align:left}
   #app nav{flex-direction:column;padding:0}
-  #app nav button{padding:0 20px;border-bottom:0;border-left:4px solid transparent;text-align:left}
+  #app nav :is(button,a){padding:0 20px;border-bottom:0;border-left:4px solid transparent;text-align:left}
   main{padding:30px 34px 60px}
   .barre{left:210px}
   .apercu,.apercu.plein{position:sticky;top:0;inset:auto;z-index:1;display:flex;flex-direction:column;height:calc(100vh - var(--barre));padding:0;border-left:1px solid var(--trait);background:#fff}
