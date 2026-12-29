@@ -18,20 +18,23 @@
   let courant = null; // courant : { sha, etag, n, s }, dernière version connue
 
   /* ---------- GitHub ---------- */
-  async function gh(chemin, { corps, etag } = {}) {
-    let r;
+  const entetes = () => ({ 'X-GitHub-Api-Version': '2022-11-28', Authorization: 'Bearer ' + stock.lire(CLE) });
+  function echec(statut, entete) {
+    if (statut === 401) return erreur(401, 'La clé GitHub du site a expiré ou a été remplacée.', 'cle');
+    if (statut === 429 || statut >= 500 || (statut === 403 && (entete('x-ratelimit-remaining') === '0' || entete('retry-after')))) return erreur(0, 'GitHub est occupé.');
+    if (statut === 403) return erreur(403, "La clé du site peut lire le dépôt privé, mais pas y écrire.", 'droits');
+    return erreur(statut, `GitHub a répondu par une erreur (${statut}).`);
+  }
+  async function gh(chemin, { corps, etag, methode = corps ? 'PUT' : 'GET', brut } = {}) {
     try {
-      r = await fetch(API + PRIVE + chemin, {
-        method: corps ? 'PUT' : 'GET', cache: 'no-store', body: corps && JSON.stringify(corps),
-        headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', Authorization: 'Bearer ' + stock.lire(CLE), ...(etag ? { 'If-None-Match': etag } : {}) }
+      const r = await fetch(API + PRIVE + chemin, {
+        method: methode, cache: 'no-store', body: corps && JSON.stringify(corps),
+        headers: { ...entetes(), Accept: brut ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', ...(etag ? { 'If-None-Match': etag } : {}) }
       });
-    } catch { throw erreur(0, 'GitHub est injoignable.'); }
-    if (r.status === 304) return null;
-    if (r.ok) return { json: await r.json(), etag: r.headers.get('etag') };
-    if (r.status === 401) throw erreur(401, 'La clé GitHub du site a expiré ou a été remplacée.', 'cle');
-    if (r.status === 429 || r.status >= 500 || (r.status === 403 && (r.headers.get('x-ratelimit-remaining') === '0' || r.headers.get('retry-after')))) throw erreur(0, 'GitHub est occupé.');
-    if (r.status === 403) throw erreur(403, "La clé du site peut lire le dépôt privé, mais pas y écrire.", 'droits');
-    throw erreur(r.status, `GitHub a répondu par une erreur (${r.status}).`);
+      if (r.status === 304) return null;
+      if (!r.ok) throw echec(r.status, n => r.headers.get(n));
+      return brut ? await r.blob() : { json: await r.json(), etag: r.headers.get('etag') };
+    } catch (e) { throw e.code === undefined || e instanceof DOMException ? erreur(0, 'GitHub est injoignable.') : e; }
   }
   const lireTexte = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, '')), c => c.charCodeAt(0)));
   const enB64 = t => { const o = new TextEncoder().encode(t); let s = ''; for (let i = 0; i < o.length; i += 32768) s += String.fromCharCode(...o.subarray(i, i + 32768)); return btoa(s); };
@@ -91,7 +94,7 @@
     if (!stock.lire(CLE)) throw erreur(401, '', 'cle');
     const nom = stock.lire(MOI);
     let depot, l;
-    try { depot = (await gh('')).json; } catch (e) { throw e.code === 404 ? erreur(404, '', 'lier') : e; }
+    try { depot = (await gh('')).json; branche = depot.default_branch || 'main'; } catch (e) { throw e.code === 404 ? erreur(404, '', 'lier') : e; }
     if (depot.private !== true) throw erreur(403, '', 'public');
     if (!nom) throw erreur(401, '', 'moi');
     const moi = { id: nom, nom };
@@ -108,6 +111,40 @@
     await ecrire('suivi.json', { v: 1, n: 1, ...Object.fromEntries(COLS.map(c => [c, x[c] || []])), perso: x.perso }, 'Premier dépôt : suivi', sha);
     await ecrire('lieux.json', { le: x.le, groupe: x.groupe, lieux: x.lieux }, 'Premier dépôt : lieux');
     return { ecartes: [] };
+  }
+
+  /* ---------- Enregistrements : audio/ dans le dépôt privé ---------- */
+  let branche = 'main';
+  /* Le fichier part d'abord seul, c'est le plus long. avance(part) va de 0 à 1. */
+  const televerser = (b64, avance, signal) => new Promise((ok, non) => {
+    const x = new XMLHttpRequest(); x.open('POST', API + PRIVE + '/git/blobs');
+    for (const [k, v] of Object.entries({ ...entetes(), Accept: 'application/vnd.github+json' })) x.setRequestHeader(k, v);
+    x.upload.onprogress = e => { if (e.lengthComputable) avance(e.loaded / e.total); };
+    x.onload = () => { if (x.status !== 201) return non(echec(x.status, n => x.getResponseHeader(n))); try { ok(JSON.parse(x.responseText).sha); } catch { non(erreur(0, 'GitHub est injoignable.')); } };
+    x.onerror = () => non(erreur(0, 'GitHub est injoignable.')); x.onabort = () => non(erreur(0, '', 'arret'));
+    signal.addEventListener('abort', () => x.abort());
+    x.send(new Blob(['{"encoding":"base64","content":"', b64, '"}'], { type: 'application/json' }));
+  });
+  /* Puis un commit court le range. Si quelqu'un écrit au même moment, seul ce commit est refait. */
+  async function envoyerAudio({ chemin, fichier, avance, signal }) {
+    const sha = await televerser(await window.OUTILS.enBase64(fichier), avance, signal);
+    for (let essai = 0; ; essai++) {
+      if (signal.aborted) throw erreur(0, '', 'arret');
+      try {
+        const tete = (await gh('/git/ref/heads/' + branche)).json.object.sha, base = (await gh('/git/commits/' + tete)).json.tree.sha;
+        const arbre = (await gh('/git/trees', { methode: 'POST', corps: { base_tree: base, tree: [{ path: chemin, mode: '100644', type: 'blob', sha }] } })).json.sha;
+        const pas = (await gh('/git/commits', { methode: 'POST', corps: { message: `Enregistrement : ${stock.lire(MOI) || 'le groupe'}`, tree: arbre, parents: [tete] } })).json.sha;
+        await gh('/git/refs/heads/' + branche, { methode: 'PATCH', corps: { sha: pas } });
+        return sha;
+      } catch (e) { if ((e.code !== 409 && e.code !== 422) || essai >= 6) throw e; await pause(200 + Math.random() * 500 * (essai + 1)); }
+    }
+  }
+  const lireAudio = async ({ chemin }) => new Blob([await gh('/contents/' + chemin, { brut: true })], { type: 'audio/mpeg' });
+  async function retirerAudio({ chemin, sha }) {
+    for (let essai = 0; ; essai++) {
+      try { return void await gh('/contents/' + chemin, { methode: 'DELETE', corps: { message: `Enregistrement retiré : ${stock.lire(MOI) || 'le groupe'}`, sha } }); }
+      catch (e) { if (e.code === 404) return; if (e.code !== 409 || essai >= 4) throw e; await pause(300 + Math.random() * 500 * (essai + 1)); }
+    }
   }
 
   /* ---------- Entrée ---------- */
@@ -129,6 +166,6 @@
     page(cas[0], cas[1], '', 'Réessayer', entrer);
   }
 
-  const chemins = { etat, sync, remplir };
+  const chemins = { etat, sync, remplir, envoyerAudio, lireAudio, retirerAudio };
   window.API = Object.assign(async (chemin, corps) => chemins[chemin](corps), { rythme: 15000, delai: 1200, porte, changer: () => { stock.oublier(MOI); location.reload(); } });
 })();
