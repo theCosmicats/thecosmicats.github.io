@@ -16,6 +16,7 @@
 <div id="s-dates">
   <div class="tete">
     <div><h1>Trouver des dates</h1><p class="sur danger" id="retards" hidden></p></div>
+    <button class="btn importer" type="button" data-a="demarcher" id="btn-demarcher"></button>
     <button class="btn or" type="button" data-a="nouvelle" id="btn-nouvelle"></button>
   </div>
   <div class="bulle" id="bulle" role="note" hidden>
@@ -157,7 +158,7 @@
       }
 
       window.demarrer({ groupe: d.groupe, lieux: d.lieux, le: d.le }, {
-        racine, corps, etat, moi, pousser, membres: admin.membres, site: admin.site, titre: admin.titre, badge: admin.badge, chargerCarte,
+        racine, corps, etat, moi, pousser, membres: admin.membres, site: admin.site, fiche: admin.fiche, titre: admin.titre, badge: admin.badge, chargerCarte,
         visible: () => !hote.hidden && hote.isConnected,
         fermerAide: () => { try { localStorage.setItem('tdd/aide', '0'); } catch { /* rien */ } },
         brancher: o => { app = o; outil = { ...o, moi: moi.nom, envoyer }; }

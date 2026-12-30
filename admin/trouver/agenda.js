@@ -310,5 +310,7 @@ window.Agenda = outil => {
 
   let zone = null;
   const dessiner = () => zone && !zone.hidden && peindre(zone);
-  return { A, FORM, surveiller, peindre: el => { zone = el; peindre(el); }, attente: () => entre(auj(), plus(auj(), 30)).filter(x => x.genre !== 'concert' && !x.annule && !reponse(x, moi)).length };
+  /* Une soirée où le groupe peut jouer : ni concert, ni événement, ni absence. Une répète se déplace. */
+  const libre = d => !entre(d, d).some(x => !x.annule && x.genre !== 'repet') && !absents(d).length;
+  return { A, FORM, surveiller, libre, peindre: el => { zone = el; peindre(el); }, attente: () => entre(auj(), plus(auj(), 30)).filter(x => x.genre !== 'concert' && !x.annule && !reponse(x, moi)).length };
 };

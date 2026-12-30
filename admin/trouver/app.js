@@ -37,7 +37,7 @@ window.demarrer = (D, partage) => {
 
   /* ---------- État ---------- */
   const E = partage.etat;
-  let R = null, C = null; // répertoire et setlists, voir repertoire.js ; calendrier, voir agenda.js
+  let R = null, C = null, P = null; // répertoire et setlists, voir repertoire.js ; calendrier, voir agenda.js ; démarchage, voir demarcher.js
   const F = { types: new Set(), coeur: false, styles: new Set(), actifs: false, neufs: false };
   const vue = { partie: 'dates', onglet: location.hash === '#pistes' ? 'pistes' : 'carte', typePiste: '*', q: null, sel: '', max: 60 };
   let idx = new Map();
@@ -420,16 +420,13 @@ placer(t);
     const l = idx.get(p.lieu), c = coords(l, p), li = (canal, t, s, href) => `<${href ? `a href="${esc(href)}" ${/^http/.test(href) ? 'target="_blank" rel="noopener noreferrer"' : ''}` : 'button type="button"'} class="rg" data-a="canal" data-id="${canal}" data-p="${p.id}"><span class="vig">${ico(CANAUX[canal][1])}</span><span><b>${t}</b>${s ? `<em>${esc(s)}</em>` : ''}</span>${ico('droite', 16)}</${href ? 'a' : 'button'}>`;
     return { sur: nomPiste(p), titre: p.etape === 'todo' ? 'Contacter' : 'Relancer', corps: `
       ${c.fb && messenger(c.fb) ? li('fb', 'Écrire sur Messenger', 'Page du lieu', messenger(c.fb)) : ''}${c.ig && url(c.ig) ? li('ig', 'Écrire sur Instagram', c.ig.replace(/^https?:\/\/(www\.)?instagram\.com\//, '@').replace(/\/$/, ''), url(c.ig)) : ''}
-      ${li('email', 'Écrire un mail', c.mail ? `${c.mail} · avec un modèle` : 'Avec un modèle, adresse à compléter')}${c.tel ? li('phone', 'Appeler', c.tel, telHref(c.tel)) : ''}${li('place', 'Passer sur place', l ? [l.adr, l.ville].filter(Boolean).join(', ') : p.ville)}
+      ${li('email', 'Écrire un mail', c.mail ? `${c.mail} · déjà rédigé pour ce lieu` : 'Déjà rédigé, adresse à compléter')}${c.tel ? li('phone', 'Appeler', c.tel, telHref(c.tel)) : ''}${li('place', 'Passer sur place', l ? [l.adr, l.ville].filter(Boolean).join(', ') : p.ville)}
       <p class="petit doux" style="margin-top:14px">L'échange est noté, la piste avance d'une étape et une relance est posée à 7 jours.</p>` };
   } });
 
   const fMail = pid => ({ fixe: true, saisie: true, rendu: () => {
-    const p = piste(pid), c = coords(idx.get(p.lieu), p), rel = p.etape !== 'todo';
-    const plus = `${G.pitch ? `${G.pitch} ` : ''}${G.site ? `Pour nous écouter : ${G.site}` : ''}`.trim(), suite = plus ? `\n\n${plus}` : '';
-    const corps = rel ? `Bonjour,\n\nJe me permets de revenir vers vous : on est ${G.nom}, ${G.quoi}, et on aimerait toujours jouer chez vous.${suite}\n\nAvez-vous des dates ouvertes dans les prochains mois ?\n\nMerci,\n${G.nom}`
-      : `Bonjour,\n\nOn est ${G.nom}, ${G.quoi}. On cherche des dates et on aimerait jouer chez vous.${suite}\n\nVous programmez des groupes en ce moment ?\n\nMerci,\n${G.nom}`;
-    return { sur: nomPiste(p), titre: 'Le mail', corps: `<form id="f-mail" data-f="mail" data-id="${p.id}"><label class="ch">À<input name="a" type="email" required value="${esc(c.mail)}" placeholder="contact@lieu.fr"></label><label class="ch">Objet<input name="o" value="${esc(`${G.nom}, pour vos soirées concert`)}"></label><label class="ch">Message<textarea class="long" name="m">${esc(corps)}</textarea></label></form>`,
+    const p = piste(pid), l = idx.get(p.lieu) || { id: '', nom: p.nom, ville: p.ville, type: p.type }, c = coords(l, p), m = P.rediger(l, p);
+    return { sur: nomPiste(p), titre: 'Le mail', corps: `<form id="f-mail" data-f="mail" data-id="${p.id}"><label class="ch">À<input name="a" type="email" required value="${esc(c.mail)}" placeholder="contact@lieu.fr"></label><label class="ch">Objet<input name="o" value="${esc(m.objet)}"></label><label class="ch">Message<textarea class="long" name="m">${esc(m.corps)}</textarea></label></form>`,
       pied: `<div class="actions" style="margin:0"><button class="btn" type="button" data-a="copier-mail" data-id="${p.id}">Copier</button><button class="btn or" style="flex:1" type="submit" form="f-mail">Ouvrir dans Mail</button></div>` };
   } });
 
@@ -506,10 +503,11 @@ placer(t);
     'cr-type': b => { const f = haute(); f.type = f.type === b.dataset.id ? '' : b.dataset.id; $$('[data-a=cr-type]', f.el).forEach(x => x.setAttribute('aria-pressed', x.dataset.id === f.type)); }
   };
   const relier = (pid, l) => { while (pile.length) fermer(); const p = piste(pid), u = defaire(() => { p.lieu = l.id; }); toast(`Piste reliée à ${l.nom}`, 'Annuler', u); };
+  const mailto = (a, objet, corps) => `mailto:${encodeURIComponent(a).replace('%40', '@')}?subject=${encodeURIComponent(objet)}&body=${encodeURIComponent(corps.replace(/\n/g, '\r\n'))}`;
   const FORM = {
     echange: (f, id) => { const t = f.t.value.trim(); if (!t) return; const m = plat(t), canal = /mail/.test(m) ? 'email' : /appel|tel/.test(m) ? 'phone' : /insta/.test(m) ? 'ig' : /messenger|facebook/.test(m) ? 'fb' : ''; piste(id).histo.push({ id: uid('h'), canal, quoi: t, ts: Date.now(), ...signe }); f.t.value = ''; maj(); const c = $('[data-f=echange] input'); if (c) c.focus(); },
     relance: (f, id) => { const p = piste(id), d = f.d.value, q = f.q.value.trim(); fermer(); const u = defaire(() => { p.relance = d; p.quoi = q; }); toast(`Relance notée pour ${nomPiste(p)}`, 'Annuler', u); },
-    mail: (f, id) => { const p = piste(id); location.href = `mailto:${encodeURIComponent(f.a.value.trim()).replace('%40', '@')}?subject=${encodeURIComponent(f.o.value)}&body=${encodeURIComponent(f.m.value.replace(/\n/g, '\r\n'))}`; fermer(); fermer(); const u = defaire(() => noterEchange(p, 'email')); toast(`Mail noté, relance le ${jour(p.relance)}`, 'Annuler', u); },
+    mail: (f, id) => { const p = piste(id); const a = f.a.value.trim(); location.href = mailto(a, f.o.value, f.m.value); fermer(); fermer(); const u = defaire(() => { if (a !== coords(idx.get(p.lieu), p).mail) p.mail = a; noterEchange(p, 'email'); }); toast(`Mail noté, relance le ${jour(p.relance)}`, 'Annuler', u); },
     confirmer: (f, id) => { const p = piste(id), d = f.d.value, h = f.h.value; fermer(); const u = defaire(() => { const c = { id: uid('co'), date: d, heure: h, nom: nomPiste(p), ville: villePiste(p), lieu: p.lieu }; E.concerts.push(c); p.concert = c.id; p.etape = 'confirmed'; p.relance = ''; }); toast(`Date confirmée : ${nomPiste(p)}, le ${jour(d)}`, 'Annuler', u); },
     creer: f => {
       const s = haute(), v = f.v.value.trim(), pos = placeVille(v), l = { id: uid('l'), nom: f.n.value.trim(), type: s.type, ville: v, adr: f.a.value.trim(), mien: 1, ...(pos ? { ...pos, approx: 1 } : {}) }; if (!l.nom) return;
@@ -538,7 +536,9 @@ placer(t);
   partage.repeindre = peindre;
   R = window.Repertoire({ E: () => E, G, racine, corps, cible, $, $$, esc, plat, uid, jour, auj, ouvrir, fermer, haute, menu, toast, defaire, peindre, coche, nom: partage.moi.nom });
   C = window.Agenda({ $, $$, esc, ico, uid, plat, url, pl, iso, auj, jour, ouvrir, fermer, haute, menu, toast, defaire, telecharger, coche, etat: () => E, lieux: () => idx, coords, telHref, G, moi: partage.moi.nom, partage });
-  Object.assign(A, R.A, C.A); Object.assign(FORM, R.FORM, C.FORM);
+  P = window.Demarcher({ $, $$, esc, ico, plat, url, iso, auj, dans, jour, ouvrir, fermer, haute, toast, defaire, peindre, etat: () => E, lieux: () => idx, coords, telHref, messenger, km, kmTxt, coeur, joue, pisteDe, ajouterPiste, noterEchange, vig, lieuxN, mailto, TYPES, STYLES, G, moi: partage.moi.nom, fiche: partage.fiche, libre: d => C.libre(d) });
+  $('#btn-demarcher').innerHTML = `${ico('envoi', 18)}Démarcher`;
+  Object.assign(A, R.A, C.A, P.A); Object.assign(FORM, R.FORM, C.FORM, P.FORM);
   /* Appelé par l'administration quand on arrive sur une rubrique des outils, d'après l'adresse de la page. */
   const aller = () => {
     const h = location.hash;
