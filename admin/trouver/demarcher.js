@@ -68,7 +68,7 @@ window.Demarcher = outil => {
 
   /* Le texte du groupe, le même pour tous. [prénom], [lieu] et [dates] sont remplacés par ce qui est propre à chaque lieu.
      La version du groupe, avec ses numéros de téléphone, est dans le dépôt privé (reglages de suivi.json) : pas de numéro ici, ce fichier est public. */
-  const DEFAUT = () => { const f = fiche(), v = (f.videos || [])[0], titre = v && v.titre.replace(/\s+(par|des|de)\s+(the\s+)?cosmicats$/i, ''); return `Je suis [prénom], de ${G.nom}, un groupe de 5 musicien.ne.s de la région nantaise. [lieu]
+  const DEFAUT = () => { const f = fiche(); return `Je suis [prénom], de ${G.nom}, un groupe de 5 musicien.ne.s de la région nantaise. [lieu]
 
 Ce qu'on propose :
 - un pop-rock coloré, un brin cosmique ;)
@@ -78,8 +78,7 @@ Ce qu'on propose :
 
 On joue dans les bars et événements de la région (Les Filles de la Côte, le Brocéliande, Jarry Party...) et on serait ravi.e.s de venir faire danser votre public !
 
-${v ? `Pour nous voir jouer${titre ? ` « ${titre} »` : ''} : https://youtu.be/${v.id}
-Et le reste est` : 'Pour nous écouter, tout est'} sur notre site : ${G.site}${f.instagram ? `
+Pour nous voir et nous écouter, tout est sur notre site : ${G.site}${f.instagram ? `
 Sur Instagram : ${f.instagram}` : ''}
 
 [dates] Est-ce qu'on peut s'appeler dans les prochains jours pour en discuter ?
