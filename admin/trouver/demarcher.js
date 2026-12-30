@@ -59,6 +59,14 @@ window.Demarcher = outil => {
     if (l.dernier >= dans(-365)) return `J'ai vu ${la ? `qu'il y avait eu un concert ${la}` : `${/^[aeiouyéèêàâîôh]/i.test(court(l.nom)) ? "qu'" : 'que '}${court(l.nom)} avait accueilli un concert`} en ${moisDe(l.dernier)}${style}. ${envie}`;
     return la ? `On aimerait beaucoup jouer ${la}.` : `On cherche où jouer${l.ville ? ` à ${maju(l.ville)}` : ''}, et ${court(l.nom)} nous tente bien.`;
   }
+  /* D'où vient le groupe, par rapport au lieu. Inutile là où il a déjà joué. */
+  function trajet(l) {
+    if (joue(l)) return '';
+    const k = km(l);
+    if (l.ville && plat(l.ville) === plat(G.ville)) return `On est de ${G.ville}, comme vous.`;
+    if (k < 45) return `On est de ${G.ville}, à ${k < 8 ? 'quelques kilomètres' : `une ${k < 15 ? 'dizaine' : k < 25 ? 'vingtaine' : k < 36 ? 'trentaine' : 'quarantaine'} de kilomètres`} de chez vous.`;
+    return l.ville ? `On est de ${G.ville} et on viendrait volontiers jusqu'à ${maju(l.ville)}.` : '';
+  }
   /* Le voisinage, sauf si le texte du groupe cite déjà ces lieux. */
   function coin(l, texte) {
     const v = joue(l) ? [] : voisins(l).filter(n => !plat(texte).includes(plat(n).replace(/^(les?|la|l) /, '')));
@@ -101,7 +109,7 @@ Contact : ${f.email}` : ''}`; };
     const site = G.site ? `Pour nous voir et nous écouter : ${G.site}` : '', demande = `${quandTxt} ${appel}`.trim();
     return {
       objet, message: [salut, debut, site, demande, moi].filter(Boolean).join('\n\n'),
-      corps: `${salut}\n\n` + (suivi ? [debut, site, demande, signature].filter(Boolean).join('\n\n') : remplir(t, [accroche(l), coin(l, t)].filter(Boolean).join(' '), quandTxt))
+      corps: `${salut}\n\n` + (suivi ? [debut, site, demande, signature].filter(Boolean).join('\n\n') : remplir(t, [accroche(l), trajet(l), coin(l, t)].filter(Boolean).join(' '), quandTxt))
     };
   }
   const fModele = () => ({ fixe: true, saisie: true, rendu: () => ({ sur: 'Démarcher', titre: 'Le mail du groupe', corps: `<form id="f-modele" data-f="d-modele"><p class="petit doux" style="margin-bottom:12px">Le même texte pour tous les lieux et tout le groupe. Le « Bonjour » s'ajoute tout seul. <b>[prénom]</b> devient celui de la personne qui écrit, <b>[lieu]</b> la phrase sur le lieu, <b>[dates]</b> les dates que tu proposes.</p><label class="ch">Texte<textarea class="long" name="t" maxlength="6000">${esc(texteGroupe())}</textarea></label></form>`, pied: '<button class="btn or large" type="submit" form="f-modele">Enregistrer</button>' }) });
