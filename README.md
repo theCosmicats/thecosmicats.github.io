@@ -20,6 +20,7 @@ Dans le même espace, avec la même connexion : trouver des dates, calendrier, r
 - `index.html` : la page fabriquée. Ne pas la modifier à la main, la prochaine publication la remplace.
 - `style.css`, `site.js` : apparence, lecteur audio et formulaires.
 - `admin/` : la page d'administration. Elle enregistre directement dans ce dépôt, sans passer par un autre service.
+- Après chaque publication, GitHub met le site à jour en une minute environ. Si rien ne change, regarder l'onglet « Actions » du dépôt : la mise à jour est en file, en échec ou terminée (coche verte).
 - `admin/versions.py` : à lancer après avoir modifié un fichier de `admin/`, pour que les navigateurs prennent la nouvelle version.
 
 ## Mise en ligne
