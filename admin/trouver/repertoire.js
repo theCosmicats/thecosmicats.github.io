@@ -48,14 +48,18 @@ window.Repertoire = o => {
   const MAX = 25e6, mega = n => `${(n / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Mo`;
   const envois = new Map(); // id du morceau : { fichier, part, arret, erreur }
   const choix = document.createElement('input'); choix.type = 'file'; choix.id = 'r-fichier'; choix.accept = '.mp3,audio/mpeg'; choix.hidden = true; corps.append(choix);
-  const choisir = id => { choix.value = ''; choix.dataset.id = id; choix.click(); };
-  choix.addEventListener('change', () => { if (choix.files[0]) envoyer(choix.dataset.id, choix.files[0]); });
+  let choisi; // ce qu'on fait du fichier choisi sur l'appareil
+  const choisir = f => { choix.value = ''; choisi = f; choix.click(); };
+  choix.addEventListener('change', () => { if (choix.files[0]) choisi(choix.files[0]); });
+  /* Durée en secondes, ou null si le fichier ne convient pas : la raison est alors affichée. */
+  async function examiner(fichier) {
+    if (fichier.size > MAX) { o.toast(`Ce fichier fait ${mega(fichier.size)}, la limite est de ${mega(MAX)}. Exporte-le en MP3 plus léger, par exemple en 192 kbit/s.`); return null; }
+    try { return Math.round((await window.OUTILS.ouvrirMp3(fichier)).duree); } catch (x) { o.toast(/MP3/.test(x.message) ? x.message : "Ce fichier ne s'ouvre pas. Choisis-le de nouveau."); return null; }
+  }
   const etatEnvoi = e => e.erreur || (e.part >= 1 ? 'Presque fini…' : `Envoi, ${Math.round(e.part * 100)} %`);
   async function envoyer(id, fichier) {
     if (envois.has(id) && !envois.get(id).erreur) return;
-    if (fichier.size > MAX) return o.toast(`Ce fichier fait ${mega(fichier.size)}, la limite est de ${mega(MAX)}. Exporte-le en MP3 plus léger, par exemple en 192 kbit/s.`);
-    const e = { fichier, part: 0, arret: new AbortController() }; let duree;
-    try { duree = Math.round((await window.OUTILS.ouvrirMp3(fichier)).duree); } catch (x) { return o.toast(/MP3/.test(x.message) ? x.message : "Ce fichier ne s'ouvre pas. Choisis-le de nouveau."); }
+    const e = { fichier, part: 0, arret: new AbortController() }, duree = await examiner(fichier); if (duree === null) return;
     envois.set(id, e); o.peindre();
     const chemin = `audio/${window.OUTILS.nomFichier((morceau(id) || {}).titre)}-${uid('')}.mp3`;
     try {
@@ -65,7 +69,7 @@ window.Repertoire = o => {
       envois.delete(id); garderLocal(chemin, fichier);
       const m = morceau(id), a = { fichier: chemin, sha, nom: fichier.name.slice(0, 200), taille: fichier.size };
       if (!m) { jeter(a); return perdu(); }
-      const avant = m.audio, note = !m.duree && duree; if (joue === id) stop();
+      const avant = m.audio, note = !m.duree && duree >= 90; if (joue === id) stop(); // sous 1 min 30, c'est sans doute un extrait
       const u = o.defaire(() => { m.audio = a; if (note) m.duree = duree; }); jeter(avant); jeter(a);
       o.toast(`MP3 ${avant ? 'remplacé' : 'ajouté'} pour ${m.titre}${note ? `, durée notée : ${mn(duree)}` : ''}`, 'Annuler', () => { if (joue === id) stop(); u(); });
     } catch (x) {
@@ -237,8 +241,9 @@ window.Repertoire = o => {
   const champ = (n, t, v, plus = '') => `<label class="ch">${t}<input name="${n}" value="${esc(v ?? '')}" autocomplete="off" ${plus}></label>`;
   const fSaisie = (sur, titre, form, id, corps, bouton = 'Enregistrer') => ({ fixe: true, saisie: true, rendu: () => ({ sur, titre, corps: `<form id="f-r" data-f="${form}" data-id="${esc(id)}">${corps}</form>`, pied: `<button class="btn or large" type="submit" form="f-r">${bouton}</button>` }) });
   const fFicheM = m => fSaisie(m ? m.titre : 'Répertoire', m ? 'Modifier le morceau' : vue.onglet === 'essai' ? 'Proposer un morceau' : 'Nouveau morceau', 'r-morceau', m ? m.id : '',
-    champ('t', 'Titre', m?.titre, 'required maxlength="200" autofocus') + champ('a', 'Artiste', m ? m.artiste : '', `maxlength="200" placeholder="${esc(G.nom)} pour une compo"`) + champ('k', 'Tonalité', m?.ton, 'maxlength="40" placeholder="Sol min (Gm)"')
-    + champ('b', 'Tempo, en BPM', m?.bpm, 'type="number" min="20" max="400" inputmode="numeric"') + champ('d', 'Durée', m?.duree ? mn(m.duree) : '', 'maxlength="8" placeholder="3:45"') + champ('g', 'Accordage', m?.accordage, 'maxlength="60"') + champ('u', m?.audio?.fichier ? "Lien vers un autre enregistrement, à la place du MP3" : "Lien vers l'enregistrement, si le MP3 est déjà en ligne", m?.audio?.url, 'type="url" maxlength="1000"'), m ? 'Enregistrer' : vue.onglet === 'essai' ? 'Proposer' : 'Ajouter au répertoire');
+    champ('t', 'Titre', m?.titre, 'required maxlength="200" autofocus') + champ('a', 'Artiste', m ? m.artiste : '', `maxlength="200" placeholder="${esc(G.nom)} pour une compo"`) + `<div class="ch">Enregistrement MP3<div class="fichier"><button class="btn" type="button" data-a="r-mp3-fiche">${ico('import', 18)}<span>${m?.audio ? 'Choisir un autre fichier' : 'Choisir un fichier sur cet appareil'}</span></button><b>${esc(m?.audio?.nom || '')}</b></div></div>`
+    + champ('k', 'Tonalité', m?.ton, 'maxlength="40" placeholder="Sol min (Gm)"')
+    + champ('b', 'Tempo, en BPM', m?.bpm, 'type="number" min="20" max="400" inputmode="numeric"') + champ('d', 'Durée', m?.duree ? mn(m.duree) : '', 'maxlength="8" placeholder="3:45"') + champ('g', 'Accordage', m?.accordage, 'maxlength="60"') + champ('u', "Ou un lien vers l'enregistrement, s'il est déjà en ligne", m?.audio?.url, 'type="url" maxlength="1000"'), m ? 'Enregistrer' : vue.onglet === 'essai' ? 'Proposer' : 'Ajouter au répertoire');
   const fFeuille = m => fSaisie(m.titre, 'Structure et paroles', 'r-feuille', m.id, `<p class="petit">Une ligne qui commence par # ouvre une partie. Les accords s'écrivent entre crochets : [Gm].</p><div class="choix" style="margin-top:12px">${PARTIES.map(p => `<button class="puce" type="button" data-a="r-partie" data-id="${p}">${p}</button>`).join('')}</div><textarea class="entree feuille-t" name="t" aria-label="Structure et paroles" maxlength="20000" spellcheck="false">${esc(m.feuille || '')}</textarea>`);
   const fNotes = m => fSaisie(m.titre, 'Notes', 'r-notes', m.id, `<textarea class="entree" name="t" rows="12" autofocus aria-label="Notes" maxlength="10000">${esc(m.notes || '')}</textarea>`);
   const fSet = s => fSaisie('Setlists', s ? 'Réglages de la setlist' : 'Nouvelle setlist', 's-reglages', s ? s.id : '', champ('n', 'Nom', s?.nom, 'required maxlength="200" autofocus') + champ('v', 'Durée visée, en minutes', s?.vise || '', 'type="number" min="0" max="600" inputmode="numeric"') + champ('e', 'Temps entre deux morceaux, en secondes', s ? s.ecart || 0 : 30, 'type="number" min="0" max="600" inputmode="numeric"'), s ? 'Enregistrer' : 'Créer');
@@ -264,8 +269,10 @@ window.Repertoire = o => {
     'r-tri': b => o.menu(b, Object.entries(TRIS).map(([k, [t]]) => [k === vue.tri ? 'ok' : 'droite', t, '', () => { vue.tri = k; o.peindre(); }])),
     'r-nouveau': () => o.ouvrir(fFicheM(null)), 'r-fiche': b => o.ouvrir(fMorceau(b.dataset.id, b.closest('#ordre') ? vue.set : '')), 'r-suite': b => { const f = o.haute(); f.s.id = b.dataset.id; f.s.ton = 0; o.peindre(); $('.f-corps', f.el).scrollTop = 0; },
     'r-modifier': b => o.ouvrir(fFicheM(morceau(b.dataset.id))), 'r-feuille': b => o.ouvrir(fFeuille(morceau(b.dataset.id))), 'r-notes': b => o.ouvrir(fNotes(morceau(b.dataset.id))), 'r-setlist': b => o.ouvrir(fDans(b.dataset.id)),
-    'r-mp3-ajouter': b => choisir(b.dataset.id), 'r-mp3-encore': b => envoyer(b.dataset.id, envois.get(b.dataset.id).fichier), 'r-mp3-arret': b => { const e = envois.get(b.dataset.id); if (!e) return; if (e.erreur) { envois.delete(b.dataset.id); o.peindre(); } else e.arret.abort(); },
-    'r-mp3': b => { const m = morceau(b.dataset.id); o.menu(b, [['import', 'Remplacer le MP3', 'Choisir un autre fichier', () => choisir(m.id)], ['export', m.audio.url ? 'Ouvrir le lien' : 'Télécharger', '', () => telecharger(m)], ['corbeille', 'Supprimer le MP3', 'Le morceau reste', () => sansMp3(m), 'danger']]); },
+    'r-mp3-ajouter': b => choisir(x => envoyer(b.dataset.id, x)),
+    'r-mp3-fiche': b => { const f = o.haute(); choisir(async x => { if (await examiner(x) === null) return; f.mp3 = x; $('b', b.parentNode).textContent = x.name; $('span', b).textContent = 'Changer de fichier'; }); },
+    'r-mp3-encore': b => envoyer(b.dataset.id, envois.get(b.dataset.id).fichier), 'r-mp3-arret': b => { const e = envois.get(b.dataset.id); if (!e) return; if (e.erreur) { envois.delete(b.dataset.id); o.peindre(); } else e.arret.abort(); },
+    'r-mp3': b => { const m = morceau(b.dataset.id); o.menu(b, [['import', 'Remplacer le MP3', 'Choisir un autre fichier', () => choisir(x => envoyer(m.id, x))], ['export', m.audio.url ? 'Ouvrir le lien' : 'Télécharger', '', () => telecharger(m)], ['corbeille', 'Supprimer le MP3', 'Le morceau reste', () => sansMp3(m), 'danger']]); },
     'r-ton': b => { const s = o.haute().s; s.ton = (s.ton + +b.dataset.id) % 12; o.peindre(); }, 'r-accords': () => { const s = o.haute().s; s.accords = !s.accords; o.peindre(); },
     'r-niveau': b => { const m = morceau(o.haute().s.id); if (m) o.defaire(() => { m.niveau = +b.dataset.id; }); },
     'r-partie': b => { const t = $('.feuille-t', o.haute().el), i = t.selectionStart, av = t.value.slice(0, i).replace(/\s+$/, ''), ap = t.value.slice(t.selectionEnd).replace(/^\s+/, ''), tete = `${av ? av + '\n\n' : ''}# ${b.dataset.id}\n`; t.value = tete + (ap ? '\n' + ap : ''); t.focus(); t.setSelectionRange(tete.length, tete.length); },
@@ -285,13 +292,13 @@ window.Repertoire = o => {
   };
   const FORM = {
     'r-morceau': (f, id) => {
-      const m = id && morceau(id), d = secondes(f.d.value), u = f.u.value.trim(), t = f.t.value.trim(); if (!t) return; if (id && !m) return perdu();
+      const m = id && morceau(id), d = secondes(f.d.value), mp3 = o.haute().mp3, u = mp3 ? m?.audio?.url || '' : f.u.value.trim(), t = f.t.value.trim(); if (!t) return; if (id && !m) return perdu();
       if (d === null) return o.toast('Écris la durée en minutes et secondes, par exemple 3:45.');
       if (u && !/^https:\/\//i.test(u)) return o.toast("Le lien de l'enregistrement doit commencer par https://.");
       const poser = x => { x.titre = t; x.artiste = f.a.value.trim(); changer(x, 'ton', f.k.value.trim()); changer(x, 'bpm', Math.round(+f.b.value) || 0); changer(x, 'duree', d); changer(x, 'accordage', f.g.value.trim()); if (!u) { if (x.audio?.url) delete x.audio; } else if (!x.audio || x.audio.url !== u) x.audio = { nom: t, url: u }; };
-      if (m) { const a = m.audio; if (u && u !== a?.url && joue === m.id) stop(); o.fermer(); o.defaire(() => poser(m)); if (m.audio !== a) jeter(a); return; }
+      if (m) { const a = m.audio; if (u && u !== a?.url && joue === m.id) stop(); o.fermer(); o.defaire(() => poser(m)); if (m.audio !== a) jeter(a); if (mp3) envoyer(m.id, mp3); return; }
       const n = { id: uid('m'), cree: Date.now(), ...(o.nom ? { par: moi } : {}), ...(vue.onglet === 'essai' ? { essai: true, ['v_' + moi]: 1 } : { niveau: 1 }) }; poser(n); o.fermer();
-      const an = o.defaire(() => { E().morceaux.push(n); }); o.toast(n.essai ? `${t} est à l'essai` : `${t} est au répertoire`, 'Annuler', an);
+      const an = o.defaire(() => { E().morceaux.push(n); }); if (mp3) { o.ouvrir(fMorceau(n.id)); return envoyer(n.id, mp3); } o.toast(n.essai ? `${t} est à l'essai` : `${t} est au répertoire`, 'Annuler', an);
     },
     'r-feuille': (f, id) => { const m = morceau(id); if (!m) return perdu(); o.fermer(); o.defaire(() => changer(m, 'feuille', f.t.value.replace(/\s+$/, ''))); },
     'r-notes': (f, id) => { const m = morceau(id); if (!m) return perdu(); o.fermer(); o.defaire(() => changer(m, 'notes', f.t.value.trim())); },
