@@ -147,6 +147,8 @@ h2 { font-size: 21px; line-height: 1.25; font-weight: 600; letter-spacing: -.015
 button.rg:hover b, a.rg:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .envoi { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 0; }
 .envoi p { flex: 1 1 100%; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; margin: 0; overflow-wrap: anywhere; } .envoi .etat { font-size: 14px; color: var(--encre3); }
+.tete > .importer { margin-left: auto; } .tete > .importer + .btn { margin-left: -8px; }
+.adresse { overflow-wrap: anywhere; user-select: all; }
 .fichier { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 6px; } .fichier b { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
 .envoi progress { flex: 1; min-width: 120px; height: 8px; accent-color: var(--violet); }
 .rg.danger, .danger { color: var(--rouge); }

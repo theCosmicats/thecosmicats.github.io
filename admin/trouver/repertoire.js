@@ -148,7 +148,7 @@ window.Repertoire = o => {
     const tous = E().morceaux.filter(m => !m.essai), essais = E().morceaux.filter(m => m.essai).sort((a, b) => (b.cree || 0) - (a.cree || 0)), ess = vue.onglet === 'essai';
     const z = $('#s-repertoire'), q = $('#r-q'), sel = q && racine.activeElement === q ? [q.selectionStart, q.selectionEnd] : null, y = $('.filtres', z) ? $('.filtres', z).scrollLeft : 0;
     const onglet = (id, t, n) => `<button type="button" role="tab" id="r-o-${id}" aria-controls="r-p" aria-selected="${vue.onglet === id}" tabindex="${vue.onglet === id ? 0 : -1}" data-a="r-onglet" data-id="${id}">${t} <small>${n}</small></button>`;
-    z.innerHTML = `<div class="tete"><h1>Répertoire</h1><button class="btn or" type="button" data-a="r-nouveau" aria-label="${ess ? 'Proposer un morceau' : 'Nouveau morceau'}">${ico('plus', 20)}<span>${ess ? 'Proposer un morceau' : 'Nouveau morceau'}</span></button></div>
+    z.innerHTML = `<div class="tete"><h1>Répertoire</h1><button class="btn importer" type="button" data-a="i-ouvrir">${ico('liste', 18)}Importer</button><button class="btn or" type="button" data-a="r-nouveau" aria-label="${ess ? 'Proposer un morceau' : 'Nouveau morceau'}">${ico('plus', 20)}<span>${ess ? 'Proposer un morceau' : 'Nouveau morceau'}</span></button></div>
       <div class="onglets" role="tablist">${onglet('adopte', 'On le joue', tous.length)}${onglet('essai', "À l'essai", essais.length)}</div>
       <section id="r-p" role="tabpanel" aria-labelledby="r-o-${vue.onglet}">${ess ? (essais.length ? `<div class="essais">${essais.map(rangEssai).join('')}</div>` : `<p class="vide">Aucune idée à l'essai. Propose un morceau, chacun vote, puis vous l'adoptez.</p>`)
       : `<div class="filtres">${vue.q === null ? `<button class="puce seule" type="button" data-a="r-chercher" aria-label="Chercher un morceau">${ico('cherche', 18)}</button>` : `<span class="champ-q">${ico('cherche', 18)}<input id="r-q" type="search" placeholder="Titre ou artiste" aria-label="Chercher un morceau" autocomplete="off" value="${esc(vue.q)}"><button type="button" data-a="r-chercher-fin" aria-label="Fermer la recherche">${ico('x', 16)}</button></span>`}
@@ -228,6 +228,7 @@ window.Repertoire = o => {
       outils: `<button class="rond" type="button" data-a="r-plus" data-id="${esc(m.id)}" aria-label="Plus d'actions" aria-haspopup="menu">${ico('points', 20)}</button>`,
       corps: `<div class="actions">${m.audio ? `<button class="btn or" type="button" data-a="r-ecoute" data-id="${esc(m.id)}" data-t="1">${boutonEcoute(m.id, 1)}</button>` : envois.has(m.id) ? '' : `<button class="btn or" type="button" data-a="r-mp3-ajouter" data-id="${esc(m.id)}">${ico('import', 18)}Ajouter un MP3</button>`}<button class="btn" type="button" data-a="r-setlist" data-id="${esc(m.id)}">${ico('liste', 18)}Setlist</button></div>
         ${ligneMp3(m)}
+        ${m.spotify ? `<a class="rg" href="https://open.spotify.com/track/${encodeURIComponent(m.spotify)}" target="_blank" rel="noopener"><span class="vig">${ico('lien', 20)}</span><span><b>Écouter l'original sur Spotify</b></span></a>` : ''}
         <button class="rg" type="button" data-a="r-modifier" data-id="${esc(m.id)}"><span class="vig">${ico('musique', 20)}</span><span><b>${esc(carac(m)) || 'Tonalité, tempo, durée'}</b>${m.accordage ? `<em>Accordage : ${esc(m.accordage)}</em>` : ''}</span><span class="fin">${carac(m) ? 'Modifier' : 'Ajouter'}</span></button>
         ${m.essai ? '' : `<p class="sec">Où en est le groupe</p><div class="cran" role="radiogroup" aria-label="Niveau">${[1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" data-a="r-niveau" data-id="${n}" aria-checked="${m.niveau === n}" aria-label="${n}, ${NIVEAUX[n]}" class="${n <= (m.niveau || 0) ? 'on' : ''}"></button>`).join('')}<span>${NIVEAUX[m.niveau || 0] || 'Pas encore noté'}</span></div>`}
         ${dans.length ? `<p class="petit doux">Dans ${esc(dans.map(x => x.nom).join(', '))}</p>` : ''}
@@ -320,6 +321,9 @@ window.Repertoire = o => {
   };
   racine.addEventListener('input', e => { if (e.target.id === 'r-q') { vue.q = e.target.value; $('#r-liste').innerHTML = listeMorceaux(); } });
 
-  return { A, FORM, occupe: () => !!tire, aller: h => { const m = h.match(/^#setlist-([\w-]+)$/); if (m) vue.set = m[1]; }, peindre: p => ({ repertoire: peindreRepertoire, setlists: peindreSetlists, setlist: peindreSetlist }[p])(),
+  const I = window.ImportMorceaux({ ...o, essai: () => vue.onglet === 'essai', vers: essai => { vue.onglet = essai ? 'essai' : 'adopte'; vue.filtre = ''; o.peindre(); } });
+  Object.assign(A, I.A); Object.assign(FORM, I.FORM);
+
+  return { A, FORM, occupe: () => !!tire, aller: h => { const m = h.match(/^#setlist-([\w-]+)$/); if (m) vue.set = m[1]; if (h === '#repertoire') I.reprendre(); }, peindre: p => ({ repertoire: peindreRepertoire, setlists: peindreSetlists, setlist: peindreSetlist }[p])(),
     titre: p => p === 'repertoire' ? 'Répertoire' : p === 'setlist' && setlist(vue.set) ? setlist(vue.set).nom : 'Setlists', echap: () => { if (vue.q === null) return false; A['r-chercher-fin'](); return true; } };
 };
