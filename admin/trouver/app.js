@@ -424,9 +424,10 @@ placer(t);
       <p class="petit doux" style="margin-top:14px">L'échange est noté, la piste avance d'une étape et une relance est posée à 7 jours.</p>` };
   } });
 
-  const fMail = pid => ({ fixe: true, saisie: true, rendu: () => {
-    const p = piste(pid), l = idx.get(p.lieu) || { id: '', nom: p.nom, ville: p.ville, type: p.type }, c = coords(l, p), m = P.rediger(l, p);
-    return { sur: nomPiste(p), titre: 'Le mail', corps: `<form id="f-mail" data-f="mail" data-id="${p.id}"><label class="ch">À<input name="a" type="email" required value="${esc(c.mail)}" placeholder="contact@lieu.fr"></label><label class="ch">Objet<input name="o" value="${esc(m.objet)}"></label><label class="ch">Message<textarea class="long" name="m">${esc(m.corps)}</textarea></label></form>`,
+  const lieuPiste = p => idx.get(p.lieu) || { id: '', nom: p.nom, ville: p.ville, type: p.type };
+  const fMail = pid => ({ fixe: true, saisie: true, piste: () => piste(pid), fiche: () => piste(pid) && lieuPiste(piste(pid)), rendu: () => {
+    const p = piste(pid), l = lieuPiste(p), c = coords(l, p), m = P.rediger(l, p);
+    return { sur: nomPiste(p), titre: 'Le mail', corps: `<form id="f-mail" data-f="mail" data-id="${p.id}"><label class="ch">À<input name="a" type="email" required value="${esc(c.mail)}" placeholder="contact@lieu.fr"></label><label class="ch">Objet<input name="o" value="${esc(m.objet)}"></label>${P.boutonDates()}<label class="ch">Message<textarea class="long" name="m">${esc(m.corps)}</textarea></label></form>`,
       pied: `<div class="actions" style="margin:0"><button class="btn" type="button" data-a="copier-mail" data-id="${p.id}">Copier</button><button class="btn or" style="flex:1" type="submit" form="f-mail">Ouvrir dans Mail</button></div>` };
   } });
 

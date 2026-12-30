@@ -46,9 +46,11 @@ window.Demarcher = outil => {
   const communs = l => (l.styles || []).filter(s => G.styles.includes(s)).map(s => STYLES[s][1].toLowerCase());
 
   /* ---------- Le mail ---------- */
-  const periode = () => { const m = [...vue.mois].sort(); return m.length ? 'en ' + liste(m.map(x => moisDe(x + '-01'))) : ''; };
-  function dates() {
-    const ds = [...vue.dates].filter(d => d >= auj()).sort(); if (!ds.length) return '';
+  /* « x » : { mois, dates }, le choix commun ou celui d'un seul lieu. Des dates précises l'emportent sur les mois. */
+  const periode = x => { const ds = aVenir(x), m = ds.length ? [...new Set(ds.map(d => d.slice(0, 7)))] : [...x.mois].sort(); return m.length ? 'en ' + liste(m.map(x => moisDe(x + '-01'))) : ''; };
+  const aVenir = x => [...x.dates].filter(d => d > auj()).sort();
+  function dates(x) {
+    const ds = aVenir(x); if (!ds.length) return '';
     return liste(ds.map((d, i) => `le ${midi(d).toLocaleDateString('fr-FR', { weekday: 'long' })} ${quantieme(d)}${ds[i + 1] && ds[i + 1].slice(0, 7) === d.slice(0, 7) ? '' : ' ' + moisDe(d)}`), 'ou');
   }
   function accroche(l) {
@@ -98,8 +100,8 @@ Contact : ${f.email}` : ''}`; };
   const remplir = (t, lieu, ds) => t.replace(/\[prénom\]/g, () => moi).replace(/\[lieu\]/g, () => lieu).replace(/\[dates\]/g, () => ds).split('\n').map(x => x.trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 
   const CONTACT = { email: 'On vous a écrit', fb: 'On vous a écrit sur Messenger', ig: 'On vous a écrit sur Instagram', phone: 'On vous a appelés', place: 'On est passés vous voir' };
-  function rediger(l, p) {
-    const nom = prenoms(l), salut = `Bonjour${nom ? ' ' + nom : ''},`, ou = au(l.nom), quand = periode(), ds = dates(), t = texteGroupe();
+  function rediger(l, p, x = vue) {
+    const nom = prenoms(l), salut = `Bonjour${nom ? ' ' + nom : ''},`, ou = au(l.nom), quand = periode(x), ds = dates(x), t = texteGroupe();
     const quandTxt = ds ? `On pourrait venir par exemple ${ds}.` : quand ? `On cherche des dates ${quand}.` : '', appel = "Est-ce qu'on peut s'appeler dans les prochains jours pour en discuter ?";
     const suivi = p && p.etape !== 'todo', h = suivi && [...p.histo].sort((a, b) => b.ts - a.ts).find(x => CONTACT[x.canal]);
     const objet = ou ? `Un concert pop-rock ${quand ? quand + ' ' : ''}${ou} ?` : `${court(l.nom)} : un concert pop-rock ${quand || 'chez vous'} ?`;
@@ -108,7 +110,7 @@ Contact : ${f.email}` : ''}`; };
       : `Je suis ${moi}, de ${G.nom}, ${G.quoi}. ${accroche(l)}`;
     const site = G.site ? `Pour nous voir et nous écouter : ${G.site}` : '', demande = `${quandTxt} ${appel}`.trim();
     return {
-      objet, message: [salut, debut, site, demande, moi].filter(Boolean).join('\n\n'),
+      objet, quand: quandTxt, message: [salut, debut, site, demande, moi].filter(Boolean).join('\n\n'),
       corps: `${salut}\n\n` + (suivi ? [debut, site, demande, signature].filter(Boolean).join('\n\n') : remplir(t, [accroche(l), trajet(l), coin(l, t)].filter(Boolean).join(' '), quandTxt))
     };
   }
@@ -129,16 +131,37 @@ Contact : ${f.email}` : ''}`; };
     return r.sort((x, y) => x.a - y.a || y.s - x.s || x.k - y.k || 0);
   }
   const prochainsMois = () => { const d = new Date(); d.setDate(d.getDate() > 24 ? 32 : 1); d.setDate(1); return Array.from({ length: 9 }, () => { const m = iso(d).slice(0, 7); d.setMonth(d.getMonth() + 1); return m; }); };
-  const soirees = () => [...vue.mois].sort().flatMap(m => { const [a, b] = m.split('-').map(Number), n = new Date(a, b, 0).getDate(); return Array.from({ length: n }, (_, i) => `${m}-${String(i + 1).padStart(2, '0')}`); }).filter(d => d > auj() && [5, 6].includes(midi(d).getDay()));
+  const soirees = x => [...x.mois].sort().flatMap(m => { const [a, b] = m.split('-').map(Number), n = new Date(a, b, 0).getDate(); return Array.from({ length: n }, (_, i) => `${m}-${String(i + 1).padStart(2, '0')}`); }).filter(d => d > auj() && [5, 6].includes(midi(d).getDay()));
   const puce = (a, id, on, t) => `<button class="puce" type="button" data-a="${a}" data-id="${esc(id)}" aria-pressed="${!!on}">${esc(t)}</button>`;
-  const fCible = () => ({ rendu: () => {
-    const cs = candidats(), n = cs.filter(c => c.mail).length, ss = soirees(), ok = ss.filter(libre), k = Math.min(PAR_SERIE, cs.length);
-    vue.dates.forEach(d => ok.includes(d) || vue.dates.delete(d));
+  /* Le mois propose ses vendredis et samedis libres ; toute autre date s'ajoute à la main. */
+  const petite = d => midi(d).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+  const choixDates = x => {
+    const ds = [...new Set([...soirees(x).filter(libre), ...aVenir(x)])].sort();
+    return `<p class="sur sec">Pour jouer quand ?</p><div class="choix">${prochainsMois().map(m => puce('d-mois', m, x.mois.has(m), maju(moisDe(m + '-01')))).join('')}</div>
+      <p class="sur sec">Les dates à proposer dans le mail</p><p class="petit doux">${x.mois.size ? 'Les vendredis et samedis libres de ton calendrier. Coche celles que tu veux proposer.' : 'Choisis un mois pour voir ses vendredis et samedis libres, ou ajoute la date de ton choix.'}</p>
+      ${ds.length ? `<div class="choix">${ds.map(d => puce('d-date', d, x.dates.has(d), petite(d))).join('')}</div>` : ''}
+      <div class="actions"><input class="entree" style="flex:1;min-width:0;margin:0" type="date" name="d-autre" min="${dans(1)}" aria-label="Une autre date"><button class="btn" type="button" data-a="d-ajout">Ajouter</button></div>`;
+  };
+  const resume = x => { const ds = aVenir(x); return ds.length ? ds.map(petite).join(', ') : periode(x) ? maju(periode(x)) + ', sans date précise' : 'Aucune pour le moment'; };
+  const boutonDates = x => `<button class="rg" type="button" data-a="d-dates" style="margin-bottom:12px"><span class="vig">${ico('cal')}</span><span><b>Dates proposées</b><em>${esc(resume(x))}</em></span><span class="fin">Changer</span></button>`;
+  const copieChoix = x => ({ mois: new Set(x.mois), dates: new Set(x.dates) });
+  /* Les dates d'un seul lieu, depuis son mail. « lettre » : la feuille du mail, { lieu, choix }. */
+  const fDates = (lettre, l) => ({ lettre, choix: copieChoix(lettre.choix || vue), rendu() { return { sur: l.nom, titre: 'Les dates proposées', corps: choixDates(this.choix), pied: '<button class="btn or large" type="button" data-a="d-dates-ok">Mettre dans le mail</button>' }; } });
+  /* Seule la phrase des dates change : ce que le membre a déjà retouché reste. */
+  function changerDates(lettre, choix) {
+    const l = lettre.fiche(), p = lettre.piste(), a = rediger(l, p, lettre.choix || vue), b = rediger(l, p, choix), o = $('[name=o]', lettre.el), m = $('[name=m]', lettre.el), t = m.value, appel = "Est-ce qu'on peut s'appeler";
+    if (o.value === a.objet) o.value = b.objet;
+    if (t === a.corps) m.value = b.corps;
+    else if (a.quand && t.includes(a.quand)) m.value = t.replace(b.quand ? a.quand : new RegExp(a.quand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' ?'), () => b.quand);
+    else if (b.quand) { const i = t.includes(appel) ? t.lastIndexOf(appel) : t.lastIndexOf('\n\n') + 2; m.value = t.slice(0, i) + b.quand + (t.includes(appel) ? ' ' : '\n\n') + t.slice(i); }
+    lettre.choix = choix; $('[data-a=d-dates] em', lettre.el).textContent = resume(choix);
+  }
+  const fCible = () => ({ choix: vue, rendu: () => {
+    const cs = candidats(), n = cs.filter(c => c.mail).length, k = Math.min(PAR_SERIE, cs.length);
     return { sur: 'Démarcher', titre: 'Quels lieux ?', corps: `
       <p class="sur sec" style="margin-top:6px">Type de lieu</p><div class="choix">${puce('d-type', '', !vue.types.size, 'À démarcher en direct')}${Object.keys(TYPES).filter(t => t !== 'salle-fetes').map(t => puce('d-type', t, vue.types.has(t), TYPES[t])).join('')}</div>
       <p class="sur sec">Autour de ${esc(G.ville)}</p><div class="choix">${DISTANCES.map(([d, t]) => puce('d-dist', d, vue.dist === d, t)).join('')}</div>
-      <p class="sur sec">Pour jouer quand ?</p><div class="choix">${prochainsMois().map(m => puce('d-mois', m, vue.mois.has(m), maju(moisDe(m + '-01')))).join('')}</div>
-      ${ss.length ? `<p class="sur sec">Des dates à proposer (facultatif)</p><p class="petit doux">Les vendredis et samedis sans concert, événement ni absence dans le calendrier.</p><div class="choix">${ok.map(d => puce('d-date', d, vue.dates.has(d), midi(d).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }))).join('') || '<p class="doux">Aucune date libre sur cette période.</p>'}</div>` : ''}
+      ${choixDates(vue)}
       <button class="rg" type="button" role="switch" aria-checked="${vue.mail}" data-a="d-mail"><span hidden></span><span><b>Seulement avec un mail connu</b></span><span class="inter"></span></button>
       <button class="rg" type="button" data-a="d-modele"><span class="vig">${ico('mail')}</span><span><b>Le mail du groupe</b><em>Le texte commun à tous les lieux</em></span><span class="fin">Modifier</span></button>`,
       pied: `<p class="petit doux" role="status" style="margin-bottom:10px">${cs.length ? `${lieuxN(cs.length)}, dont ${n || 'aucun'} avec un mail. Ceux qu'on peut joindre passent en premier.` : 'Aucun lieu à démarcher avec ces choix.'}</p><button class="btn or large" type="button" data-a="d-go" ${cs.length ? '' : 'disabled'}>${k > 1 ? `Écrire aux ${k} premiers` : 'Écrire'}</button>` };
@@ -147,7 +170,7 @@ Contact : ${f.email}` : ''}`; };
   /* ---------- Un lieu après l'autre ---------- */
   const fLettre = () => {
     const id = vue.file[vue.i];
-    return { fixe: true, saisie: true, lieu: id, rendu: () => {
+    return { fixe: true, saisie: true, lieu: id, fiche: () => lieux().get(id), piste: () => pisteDe(id), rendu: () => {
       const l = lieux().get(id); if (!l) return null;
       const p = pisteDe(id), c = coords(l, p), m = rediger(l, p), ig = c.ig && url(c.ig), fb = c.fb && messenger(c.fb), note = (etat().perso[id] || {}).note || (p && p.notes);
       const faits = [l.qui && `${l.qui.n}, ${l.qui.r}`, joue(l) ? 'Vous y avez déjà joué' : l.dernier ? `${l.dernier > auj() ? 'Concert annoncé le' : 'Dernier concert le'} ${jour(l.dernier)}` : '', (l.styles || []).map(s => (STYLES[s] || [s, s])[1]).join(', '), note && `Note : ${note}`].filter(Boolean);
@@ -157,7 +180,7 @@ Contact : ${f.email}` : ''}`; };
         ${faits.length ? `<div class="bloc petit">${faits.map(f => `<p>${esc(f)}</p>`).join('')}</div>` : ''}
         ${ig || fb || c.tel ? `<div class="actions">${ig ? lien('ig', ig, 'Instagram') : ''}${fb ? lien('fb', fb, 'Messenger') : ''}${c.tel ? lien('phone', telHref(c.tel), 'Appeler') : ''}</div>` : ''}
         ${c.mail ? '' : `<p class="doux">Pas de mail connu pour ce lieu. Si tu en trouves un, écris-le ci-dessous : il sera gardé.</p><div class="actions"><a class="puce" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q=${encodeURIComponent(`${l.nom} ${l.ville} contact mail`)}">${ico('cherche', 17)}Chercher sur le web</a></div>`}
-        <form id="f-lettre" data-f="d-lettre" data-id="${esc(id)}"><label class="ch">À<input name="a" type="email" required autocomplete="off" value="${esc(c.mail)}" placeholder="contact@lieu.fr"></label><label class="ch">Objet<input name="o" value="${esc(m.objet)}"></label><label class="ch">Message<textarea class="long" name="m">${esc(m.corps)}</textarea></label></form>`,
+        <form id="f-lettre" data-f="d-lettre" data-id="${esc(id)}"><label class="ch">À<input name="a" type="email" required autocomplete="off" value="${esc(c.mail)}" placeholder="contact@lieu.fr"></label><label class="ch">Objet<input name="o" value="${esc(m.objet)}"></label>${boutonDates(vue)}<label class="ch">Message<textarea class="long" name="m">${esc(m.corps)}</textarea></label></form>`,
         pied: `<div class="actions" style="margin:0"><button class="btn" type="button" data-a="d-passer">Passer</button><button class="btn or" style="flex:1" type="submit" form="f-lettre">Ouvrir dans Mail</button></div>` };
     } };
   };
@@ -172,13 +195,21 @@ Contact : ${f.email}` : ''}`; };
   const basculer = (s, v) => { s.has(v) ? s.delete(v) : s.add(v); outil.peindre(); };
   const A = {
     demarcher: () => ouvrir(fCible()), 'd-modele': () => ouvrir(fModele()), 'd-type': b => { if (!b.dataset.id) { vue.types.clear(); outil.peindre(); } else basculer(vue.types, b.dataset.id); },
-    'd-dist': b => { vue.dist = +b.dataset.id; outil.peindre(); }, 'd-mois': b => basculer(vue.mois, b.dataset.id), 'd-date': b => basculer(vue.dates, b.dataset.id), 'd-mail': () => { vue.mail = !vue.mail; outil.peindre(); },
+    'd-dist': b => { vue.dist = +b.dataset.id; outil.peindre(); }, 
+    'd-mois': b => basculer(haute().choix.mois, b.dataset.id), 'd-date': b => basculer(haute().choix.dates, b.dataset.id),
+    'd-ajout': () => {
+      const f = haute(), i = $('[name=d-autre]', f.el), d = i.value; if (!d) return toast('Choisis une date.');
+      if (d <= auj()) return toast('Cette date est passée.');
+      f.choix.dates.add(d); i.value = ''; outil.peindre(); if (!libre(d)) toast(`Attention, le ${jour(d)} est déjà pris dans le calendrier.`);
+    },
+    'd-dates': () => { const f = haute(), l = f.fiche(); if (l) ouvrir(fDates(f, l)); }, 'd-dates-ok': () => { const { lettre, choix } = haute(); fermer(); changerDates(lettre, choix); },
+    'd-mail': () => { vue.mail = !vue.mail; outil.peindre(); },
     'd-go': () => { vue.file = candidats().slice(0, PAR_SERIE).map(c => c.id); vue.i = vue.faits = 0; montrer(); },
     'd-passer': suivant, 'd-suite': () => { fermer(); ouvrir(fCible()); },
     /* Instagram et Messenger n'acceptent pas de message prérempli : il est copié, il reste à le coller. */
     'd-canal': b => {
-      const canal = b.dataset.id, id = haute().lieu;
-      if (canal !== 'phone' && navigator.clipboard) navigator.clipboard.writeText(rediger(lieux().get(id), pisteDe(id)).message).then(() => toast('Message copié, colle-le dans la conversation', 'Noter l\'envoi', () => noter(id, canal)), () => toast("La copie n'a pas marché.", 'Noter l\'envoi', () => noter(id, canal)));
+      const canal = b.dataset.id, id = haute().lieu, choix = haute().choix;
+      if (canal !== 'phone' && navigator.clipboard) navigator.clipboard.writeText(rediger(lieux().get(id), pisteDe(id), choix).message).then(() => toast('Message copié, colle-le dans la conversation', 'Noter l\'envoi', () => noter(id, canal)), () => toast("La copie n'a pas marché.", 'Noter l\'envoi', () => noter(id, canal)));
       else toast('Tu les as eus ?', "Noter l'appel", () => noter(id, canal));
     }
   };
@@ -190,5 +221,5 @@ Contact : ${f.email}` : ''}`; };
     },
     'd-lettre': (f, id) => { const a = f.a.value.trim(); location.href = outil.mailto(a, f.o.value, f.m.value); noter(id, 'email', a); }
   };
-  return { A, FORM, rediger };
+  return { A, FORM, rediger, boutonDates: () => boutonDates(vue) };
 };
