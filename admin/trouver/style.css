@@ -1,7 +1,7 @@
 /* Les outils du groupe, dans leur « shadow root ». Mêmes couleurs, boutons et champs que ../admin.css, qui ne s'applique pas ici :
    seules les variables (--nuit, --or, --violet, --barre…) et la police passent. La carte garde son fond nuit. */
 :host { --fond: #fff; --pale: #f3f2f9; --encre: #141545; --encre2: #45446b; --encre3: #5c5b76; --trait: #d5d4e2; --bord: #8f8eab; --lilas: #dcd2f5;
-  --rouge: #b3202c; --rouge-fond: #fbeaec; --sans: "Schibsted Grotesk", system-ui, sans-serif; --glisse: cubic-bezier(.32, .72, 0, 1); color-scheme: light; }
+  --rouge: #b3202c; --rouge-fond: #fbeaec; --vert: #17633f; --vert-fond: #dff1e6; --sans: "Schibsted Grotesk", system-ui, sans-serif; --glisse: cubic-bezier(.32, .72, 0, 1); color-scheme: light; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 .outil { color: var(--encre); font: 400 16px/1.5 var(--sans); }
@@ -273,6 +273,18 @@ button.vig:hover { background: var(--violet); }
 .ag-evt.annule { background: none; box-shadow: none; color: var(--encre3); text-decoration: line-through; }
 .ag-plus { font-size: 12.5px; color: var(--encre2); padding-left: 6px; }
 .ag-abs { margin-top: auto; font-size: 12px; color: var(--rouge); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.ag-abs.ag-tous, .ag-ok { color: var(--vert) !important; }
+.tete > .ag-mode { margin-left: auto; } .tete > .ag-mode + .btn { margin-left: -8px; }
+.ag-regles { display: flex; flex-wrap: wrap; gap: 4px 36px; margin-top: 18px; } .ag-regles .choix { margin-bottom: 12px; }
+.ag-aide { margin-bottom: 16px; }
+.puce.ag-oui[aria-pressed=true] { background: var(--vert); border-color: var(--vert); } .puce.ag-non[aria-pressed=true] { background: var(--rouge); border-color: var(--rouge); }
+.ag-di { position: relative; } .ag-di:disabled { opacity: .45; cursor: default; background: var(--pale); }
+.ag-di.oui { background: var(--vert-fond); box-shadow: inset 0 0 0 2px var(--vert); } .ag-di.non { background: var(--rouge-fond); box-shadow: inset 0 0 0 2px var(--rouge); }
+.ag-r { font-size: 13.5px; font-weight: 600; } .ag-di.oui .ag-r { color: var(--vert); } .ag-di.non .ag-r { color: var(--rouge); }
+.ag-k { position: absolute; top: 9px; right: 9px; font-size: 13px; color: var(--encre2); font-variant-numeric: tabular-nums; }
+.ag-remplir { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; } .ag-remplir span { flex-basis: 100%; }
+.rg.ag-qui > span:first-child { flex: 1; min-width: 0; } .rg.ag-qui > .ag-deux { display: flex; gap: 6px; flex: none; } .ag-deux .puce { font-weight: 500; }
+.ag-suite .rg > .fin:last-child { flex: none; margin-left: auto; white-space: nowrap; }
 .ag-suite { border: 1px solid var(--trait); padding: 16px; border-radius: 4px; }
 .ag-suite h2 { margin-bottom: 6px; }
 .ag-suite h2 + .rang { border-top: 0; }
@@ -322,10 +334,11 @@ button.vig:hover { background: var(--violet); }
   .ag-n { align-self: center; }
   .ag-noms span { text-align: center; padding: 4px 0; }
   .ag-evt { height: 6px; padding: 0; font-size: 0; } .ag-evt small { font-size: 0; } .ag-evt.annule { background: var(--bord); opacity: .5; }
-  .ag-plus { display: none; } .ag-abs { width: 6px; height: 6px; border-radius: 50%; background: var(--rouge); font-size: 0; }
+  .ag-plus { display: none; } .ag-abs { width: 6px; height: 6px; border-radius: 50%; background: var(--rouge); font-size: 0; } .ag-abs.ag-tous { background: var(--vert); }
+  .ag-r { display: none; } .ag-k { position: static; margin-top: auto; font-size: 12px; }
 }
 @media (max-width: 520px) {
-  .tete > .btn.or { width: 46px; padding: 0; flex: none; } .tete > .btn.or span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+  .tete > .btn.or:not(.ag-fini) { width: 46px; padding: 0; flex: none; } .tete > .btn.or span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
   .bulle { flex-direction: column; align-items: flex-start; gap: 12px; }
   .f-tete { padding-left: 18px; } .f-corps, .f-pied { padding-inline: 18px; }
   .mo { grid-template-columns: 42px minmax(0, 1fr) auto; } .mo > .mo-c { display: none; }

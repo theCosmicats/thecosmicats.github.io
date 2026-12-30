@@ -537,7 +537,7 @@ placer(t);
   partage.repeindre = peindre;
   R = window.Repertoire({ E: () => E, G, racine, corps, cible, $, $$, esc, plat, uid, jour, auj, ouvrir, fermer, haute, menu, toast, defaire, peindre, coche, nom: partage.moi.nom });
   C = window.Agenda({ $, $$, esc, ico, uid, plat, url, pl, iso, auj, jour, ouvrir, fermer, haute, menu, toast, defaire, telecharger, coche, etat: () => E, lieux: () => idx, coords, telHref, G, moi: partage.moi.nom, partage });
-  P = window.Demarcher({ $, $$, esc, ico, plat, url, iso, auj, dans, jour, ouvrir, fermer, haute, toast, defaire, peindre, etat: () => E, lieux: () => idx, coords, telHref, messenger, km, kmTxt, coeur, joue, pisteDe, ajouterPiste, noterEchange, vig, lieuxN, mailto, TYPES, STYLES, G, moi: partage.moi.nom, fiche: partage.fiche, libre: d => C.libre(d) });
+  P = window.Demarcher({ $, $$, esc, ico, plat, url, iso, auj, dans, jour, ouvrir, fermer, haute, toast, defaire, peindre, etat: () => E, lieux: () => idx, coords, telHref, messenger, km, kmTxt, coeur, joue, pisteDe, ajouterPiste, noterEchange, vig, lieuxN, mailto, TYPES, STYLES, G, moi: partage.moi.nom, fiche: partage.fiche, libre: d => C.libre(d), absents: d => C.absents(d), dispos: d => C.dispos(d) });
   $('#btn-demarcher').innerHTML = `${ico('envoi', 18)}Démarcher`;
   Object.assign(A, R.A, C.A, P.A); Object.assign(FORM, R.FORM, C.FORM, P.FORM);
   /* Appelé par l'administration quand on arrive sur une rubrique des outils, d'après l'adresse de la page. */

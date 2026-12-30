@@ -1,5 +1,6 @@
-/* Le calendrier du groupe : concerts, répètes, événements, absences.
-   Données : E.concerts (partagés avec les pistes), E.series (répètes qui reviennent), E.agenda (dates seules et écarts d'une série), E.absences.
+/* Le calendrier du groupe : concerts, répètes, événements, absences, dispos.
+   Données : E.concerts (partagés avec les pistes), E.series (répètes qui reviennent), E.agenda (dates seules et écarts d'une série), E.absences (des périodes), E.dispos (un jour et une personne, « Prénom@date »).
+   Chacun peut répondre pour un autre : « par » garde alors le nom de celui qui l'a noté.
    La réponse de chacun est un champ à part, « r_Prénom » : deux membres qui répondent en même temps ne s'écrasent pas.
    Une date de série a pour identifiant « série@date ». Elle n'est enregistrée que si elle s'écarte de la série. */
 window.Agenda = outil => {
@@ -10,7 +11,7 @@ window.Agenda = outil => {
   const CATS = ['Photo, vidéo', "Moment d'équipe", 'Réunion', 'Événement'];
   const FILTRES = { tout: 'Tout', concert: 'Concerts', repet: 'Répètes', evt: 'Événements' };
   const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
-  const vue = { mois: auj().slice(0, 7), filtre: 'tout' };
+  const vue = { mois: auj().slice(0, 7), filtre: 'tout', dispos: false, qui: moi, note: 'oui' };
 
   /* ---------- Dates ---------- */
   const midi = d => new Date(d + 'T12:00');
@@ -63,6 +64,28 @@ window.Agenda = outil => {
   const presences = x => { const p = { oui: [], non: [], '': [] }; membres().forEach(m => p[reponse(x, m)].push(m)); return p; };
   const liste = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1];
 
+  /* ---------- Dispos ---------- */
+  /* Un jour n'a qu'une réponse par personne : « oui », « non » (une absence le couvre) ou rien. L'absence l'emporte. */
+  const dispo = (qui, d) => nomsAbsents(d).includes(qui) ? 'non' : etat().dispos.some(x => x.id === `${qui}@${d}`) ? 'oui' : '';
+  const dispos = d => membres().filter(m => dispo(m, d) === 'oui');
+  const parMoi = qui => qui === moi ? {} : { par: moi };
+  const oterDispos = (qui, du, au) => { const E = etat(); E.dispos = E.dispos.filter(x => !(x.qui === qui && x.d >= du && x.d <= au)); };
+  function noterJour(qui, d, r) {
+    const E = etat(), avant = dispo(qui, d), veille = plus(d, -1), lendemain = plus(d, 1); if (avant === r) return;
+    oterDispos(qui, d, d);
+    /* Sortir un jour d'une longue absence la raccourcit ou la coupe en deux. */
+    if (avant === 'non') for (const a of absents(d).filter(x => x.qui === qui)) {
+      const debut = a.du < d, fin = a.au > d;
+      if (debut && fin) { E.absences.push({ ...a, id: uid('ab'), du: lendemain }); a.au = veille; } else if (debut) a.au = veille; else if (fin) a.du = lendemain; else E.absences = E.absences.filter(x => x !== a);
+    }
+    if (r === 'oui') E.dispos.push({ id: `${qui}@${d}`, qui, d, ...parMoi(qui) });
+    /* Des jours qui se suivent font une seule absence. */
+    if (r === 'non') {
+      const voisines = E.absences.filter(a => a.qui === qui && !a.motif && (a.par || '') === (parMoi(qui).par || '')), g = voisines.find(a => a.au === veille), f = voisines.find(a => a.du === lendemain);
+      if (g) { g.au = f ? f.au : d; if (f) E.absences = E.absences.filter(a => a !== f); } else if (f) f.du = d; else E.absences.push({ id: uid('ab'), qui, du: d, au: d, ...parMoi(qui) });
+    }
+  }
+
   /* ---------- Le calendrier ---------- */
   const garde = x => vue.filtre === 'tout' || x.genre === vue.filtre;
   const ICONE = { concert: 'cafe-concert', repet: 'reveil', evt: 'asso' };
@@ -72,29 +95,62 @@ window.Agenda = outil => {
     const p = x.genre === 'concert' ? null : presences(x), pas = x.genre === 'concert' && !x.annule ? nomsAbsents(x.date) : [];
     return `<button class="rang ag-rang ${classe(x)}" type="button" data-a="ag-voir" data-id="${esc(x.ref)}"><span class="ag-date"><b>${midi(x.date).getDate()}</b>${midi(x.date).toLocaleDateString('fr-FR', { month: 'short' })}</span><span><b>${esc(x.nom)}</b><em>${esc([avecDate ? maju(midi(x.date).toLocaleDateString('fr-FR', { weekday: 'long' })) : '', horaire(x), x.ville].filter(Boolean).join(' · '))}</em>${pas.length ? `<i class="danger">${esc(liste(pas))} pas dispo</i>` : p && !x.annule && x.date >= auj() && !reponse(x, moi) ? '<i class="ag-attend">Tu n\'as pas répondu</i>' : ''}</span><span class="tag">${etiquette(x) || (p ? `${p.oui.length}/${membres().length}` : '')}</span></button>`;
   };
+  const teteMois = (m, ce) => `<div class="ag-tete"><h2 aria-live="polite">${nomMois(m)}</h2>${ce ? '' : '<button class="btn contour" type="button" data-a="ag-mois" data-id="0">Aujourd\'hui</button>'}<button class="rond ag-avant" type="button" data-a="ag-mois" data-id="-1" aria-label="Mois précédent">${ico('droite', 18)}</button><button class="rond" type="button" data-a="ag-mois" data-id="1" aria-label="Mois suivant">${ico('droite', 18)}</button></div>
+        <div class="ag-noms" aria-hidden="true">${JOURS.map(j => `<span>${j.slice(0, 3)}</span>`).join('')}</div>`;
   function peindre(el) {
+    if (vue.dispos) return peindreDispos(el);
     const m = vue.mois, un = m + '-01', debut = plus(un, -rangJour(un)), [an, mo] = m.split('-').map(Number), dernier = iso(new Date(an, mo, 0)), n = Math.ceil((rangJour(un) + +dernier.slice(8)) / 7) * 7;
     const fin = plus(debut, n - 1), xs = entre(debut, fin).filter(garde), ce = m === auj().slice(0, 7), suite = (ce ? entre(auj(), plus(auj(), 120)) : entre(un, dernier)).filter(garde).slice(0, ce ? 12 : 60);
     const cases = Array.from({ length: n }, (_, i) => plus(debut, i)).map(d => {
-      const ev = xs.filter(x => x.date <= d && (x.au || x.date) >= d), abs = nomsAbsents(d);
-      return `<button class="ag-jour ${d.slice(0, 7) === m ? '' : 'hors'} ${d === auj() ? 'auj' : ''}" type="button" data-a="ag-jour" data-id="${d}" aria-label="${esc([long(d), ...ev.map(x => x.nom + (x.annule ? ', annulé' : '')), abs.length ? `${liste(abs)} pas dispo` : ''].filter(Boolean).join('. '))}"><span class="ag-n">${+d.slice(8)}</span>${ev.slice(0, 3).map(x => `<span class="ag-evt ${classe(x)}">${x.heure ? `<small>${esc(h(x.heure))}</small> ` : ''}${esc(x.nom)}</span>`).join('')}${ev.length > 3 ? `<span class="ag-plus">+${ev.length - 3}</span>` : ''}${abs.length ? `<span class="ag-abs">Sans ${esc(liste(abs))}</span>` : ''}</button>`;
+      const ev = xs.filter(x => x.date <= d && (x.au || x.date) >= d), abs = nomsAbsents(d), tous = d >= auj() && !abs.length && dispos(d).length === membres().length;
+      return `<button class="ag-jour ${d.slice(0, 7) === m ? '' : 'hors'} ${d === auj() ? 'auj' : ''}" type="button" data-a="ag-jour" data-id="${d}" aria-label="${esc([long(d), ...ev.map(x => x.nom + (x.annule ? ', annulé' : '')), abs.length ? `${liste(abs)} pas dispo` : '', tous ? 'Tout le groupe est dispo' : ''].filter(Boolean).join('. '))}"><span class="ag-n">${+d.slice(8)}</span>${ev.slice(0, 3).map(x => `<span class="ag-evt ${classe(x)}">${x.heure ? `<small>${esc(h(x.heure))}</small> ` : ''}${esc(x.nom)}</span>`).join('')}${ev.length > 3 ? `<span class="ag-plus">+${ev.length - 3}</span>` : ''}${abs.length ? `<span class="ag-abs">Sans ${esc(liste(abs))}</span>` : tous ? '<span class="ag-abs ag-tous">Tous dispo</span>' : ''}</button>`;
     });
-    const miennes = etat().absences.filter(a => a.qui === moi && a.au >= auj()).sort((a, b) => a.du.localeCompare(b.du));
-    el.innerHTML = `<div class="tete"><h1>Calendrier</h1><button class="btn or" type="button" data-a="ag-ajouter" aria-label="Ajouter au calendrier" aria-haspopup="menu">${ico('plus', 20)}<span>Ajouter</span></button></div>
+    const absences = etat().absences.filter(a => a.au >= auj()).sort((a, b) => a.du.localeCompare(b.du));
+    el.innerHTML = `<div class="tete"><h1>Calendrier</h1><button class="btn ag-mode" type="button" data-a="ag-dispos">Dispos</button><button class="btn or" type="button" data-a="ag-ajouter" aria-label="Ajouter au calendrier" aria-haspopup="menu">${ico('plus', 20)}<span>Ajouter</span></button></div>
       <div class="filtres">${Object.entries(FILTRES).map(([k, t]) => `<button class="puce" type="button" data-a="ag-filtre" data-id="${k}" aria-pressed="${vue.filtre === k}">${t}</button>`).join('')}</div>
-      <div class="ag-duo"><section aria-label="Calendrier"><div class="ag-tete"><h2 aria-live="polite">${nomMois(m)}</h2>${ce ? '' : '<button class="btn contour" type="button" data-a="ag-mois" data-id="0">Aujourd\'hui</button>'}<button class="rond ag-avant" type="button" data-a="ag-mois" data-id="-1" aria-label="Mois précédent">${ico('droite', 18)}</button><button class="rond" type="button" data-a="ag-mois" data-id="1" aria-label="Mois suivant">${ico('droite', 18)}</button></div>
-        <div class="ag-noms" aria-hidden="true">${JOURS.map(j => `<span>${j.slice(0, 3)}</span>`).join('')}</div><div class="ag-grille">${cases.join('')}</div></section>
+      <div class="ag-duo"><section aria-label="Calendrier">${teteMois(m, ce)}<div class="ag-grille">${cases.join('')}</div></section>
       <section class="ag-suite"><h2>${ce ? 'À venir' : 'Ce mois-ci'}</h2>${suite.map(x => rang(x)).join('') || '<p class="vide">Rien de prévu.</p>'}
-        <p class="sur sec">Tes absences à venir</p>${miennes.map(rangAbs).join('')}
-        <button class="rg" type="button" data-a="ag-absent"><span class="vig">${ico('plus')}</span><span><b>Pas dispo ?</b><em>Le groupe le verra sur le calendrier</em></span></button>
+        <p class="sur sec">Absences à venir</p>${absences.map(rangAbs).join('')}
+        <button class="rg" type="button" data-a="ag-absent"><span class="vig">${ico('plus')}</span><span><b>Noter une absence</b><em>La tienne ou celle d'un autre membre</em></span></button>
         <button class="rg" type="button" data-a="ag-export"><span class="vig">${ico('export')}</span><span><b>Mettre dans mon agenda</b><em>Un fichier pour Apple, Google ou Outlook</em></span></button></section></div>`;
   }
-  const rangAbs = a => `<div class="rg"><span class="vig">${ico('x', 18)}</span><span><b>${a.qui === moi ? '' : esc(a.qui) + ' · '}${a.au > a.du ? `Du ${jour(a.du)} au ${jour(a.au)}` : maju(long(a.du))}</b>${a.motif ? `<em>${esc(a.motif)}</em>` : ''}</span>${a.qui === moi ? `<button class="rond" type="button" data-a="ag-abs-retire" data-id="${a.id}" aria-label="Retirer cette absence">${ico('corbeille', 17)}</button>` : ''}</div>`;
+  const periodeAbs = a => a.au > a.du ? `Du ${a.du.slice(0, 7) === a.au.slice(0, 7) ? jourCourt(a.du).replace(/^\S+ /, '') : a.du.slice(0, 4) === a.au.slice(0, 4) ? jour(a.du).replace(/ \d{4}$/, '') : jour(a.du)} au ${jour(a.au)}` : maju(long(a.du));
+  const detail = a => [a.motif, a.par ? `noté par ${a.par}` : ''].filter(Boolean).join(' · ');
+  const rangAbs = a => `<div class="rg"><span class="vig">${ico('x', 18)}</span><span><b>${esc(a.qui)} · ${periodeAbs(a)}</b>${detail(a) ? `<em>${esc(maju(detail(a)))}</em>` : ''}</span><button class="rond" type="button" data-a="ag-abs-retire" data-id="${esc(a.id)}" aria-label="Retirer cette absence de ${esc(a.qui)}">${ico('corbeille', 17)}</button></div>`;
+
+  /* ---------- Le mode « Dispos » : on choisit qui, puis on touche les jours ---------- */
+  const moiDabord = () => [moi, ...membres().filter(m => m !== moi)];
+  const joursDuMois = m => { const [a, b] = m.split('-').map(Number); return Array.from({ length: new Date(a, b, 0).getDate() }, (_, i) => `${m}-${String(i + 1).padStart(2, '0')}`).filter(d => d >= auj()); };
+  const jourCourt = d => maju(midi(d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric' }).replace(/ 1$/, ' 1er'));
+  function peindreDispos(el) {
+    const m = vue.mois, qui = vue.qui, un = m + '-01', debut = plus(un, -rangJour(un)), js = joursDuMois(m), [an, mo] = m.split('-').map(Number), n = Math.ceil((rangJour(un) + new Date(an, mo, 0).getDate()) / 7) * 7, tous = membres().length, xs = entre(debut, plus(debut, n - 1)).filter(x => !x.annule);
+    const cases = Array.from({ length: n }, (_, i) => plus(debut, i)).map(d => {
+      if (d.slice(0, 7) !== m) return '<span class="ag-jour hors" aria-hidden="true"></span>';
+      const r = dispo(qui, d), k = dispos(d).length, ev = xs.filter(x => x.date <= d && (x.au || x.date) >= d), t = { oui: 'Dispo', non: 'Pas dispo', '': '' }[r];
+      return `<button class="ag-jour ag-di ${r} ${d === auj() ? 'auj' : ''}" type="button" data-a="ag-di" data-id="${d}" ${d < auj() ? 'disabled' : ''} aria-label="${esc([long(d), t ? `${qui} : ${t.toLowerCase()}` : `${qui} n'a rien noté`, `${k} sur ${tous} dispo`, ...ev.map(x => x.nom)].join('. '))}"><span class="ag-n">${+d.slice(8)}</span>${ev.slice(0, 1).map(x => `<span class="ag-evt ${classe(x)}">${esc(x.nom)}</span>`).join('')}<span class="ag-r">${t}</span>${k && d >= auj() ? `<span class="ag-k">${k}/${tous}</span>` : ''}</button>`;
+    });
+    const bonnes = js.filter(d => dispos(d).length && libre(d)).map(d => ({ d, la: dispos(d) })).sort((a, b) => b.la.length - a.la.length || a.d.localeCompare(b.d)).slice(0, 8);
+    const puce = (a, id, on, t, cls = '') => `<button class="puce ${cls}" type="button" data-a="${a}" data-id="${esc(id)}" aria-pressed="${on}">${esc(t)}</button>`;
+    el.innerHTML = `<div class="tete"><h1>Dispos</h1><button class="btn or ag-fini" type="button" data-a="ag-dispos">Terminé</button></div>
+      <div class="ag-regles"><div role="group" aria-labelledby="ag-q"><p class="sur" id="ag-q">Pour qui ?</p><div class="choix">${moiDabord().map(k => puce('ag-qui', k, k === qui, k)).join('')}</div></div>
+        <div role="group" aria-labelledby="ag-w"><p class="sur" id="ag-w">Tu notes les jours où ${qui === moi ? 'tu es' : esc(qui) + ' est'}</p><div class="choix">${puce('ag-note', 'oui', vue.note === 'oui', 'Dispo', 'ag-oui')}${puce('ag-note', 'non', vue.note === 'non', 'Pas dispo', 'ag-non')}</div></div></div>
+      <p class="petit doux ag-aide">Touche un jour pour le noter, retouche-le pour l'effacer. Tout le groupe voit les réponses.</p>
+      <div class="ag-duo"><section aria-label="Dispos de ${esc(qui)}">${teteMois(m, m === auj().slice(0, 7))}<div class="ag-grille">${cases.join('')}</div>
+        ${js.length ? `<div class="ag-remplir"><span class="petit doux">Remplir les jours encore vides :</span><button class="btn contour" type="button" data-a="ag-remplir" data-id="we">Vendredis et samedis</button><button class="btn contour" type="button" data-a="ag-remplir" data-id="mois">Tout le mois</button></div>` : ''}</section>
+      <section class="ag-suite"><h2>Les meilleures dates</h2>${bonnes.map(({ d, la }) => { const manque = membres().filter(k => !la.includes(k)); return `<button class="rg" type="button" data-a="ag-jour" data-id="${d}"><span><b>${jourCourt(d)}</b><em>${!manque.length ? 'Tout le groupe est dispo' : la.length > manque.length ? `Pas de réponse de ${esc(liste(manque))}` : `Dispo : ${esc(liste(la))}`}</em></span><span class="fin ${manque.length ? '' : 'ag-ok'}">${la.length}/${tous}</span></button>`; }).join('') || '<p class="vide">Personne n\'a encore noté de dispo ce mois-ci.</p>'}
+        <p class="sur sec">Qui a répondu ce mois-ci</p>${moiDabord().map(k => { const o = js.filter(d => dispo(k, d) === 'oui').length, p = js.filter(d => dispo(k, d) === 'non').length; return `<div class="rg"><span><b>${esc(k)}</b><em>${o || p ? [o ? `${pl(o, 'jour')} dispo` : '', p ? `${pl(p, 'jour')} pas dispo` : ''].filter(Boolean).join(', ') : 'Rien noté'}</em></span></div>`; }).join('')}</section></div>`;
+  }
+  /* Sur la feuille d'un jour, la réponse de chacun se note directement. */
+  const rangQui = (m, d) => {
+    const r = dispo(m, d), a = absents(d).find(x => x.qui === m), o = r === 'oui' && etat().dispos.find(x => x.id === `${m}@${d}`), t = a ? [a.au > a.du ? periodeAbs(a) : '', detail(a)].filter(Boolean).join(' · ') : o ? detail(o) : '';
+    const b = (v, x, cls) => `<button class="puce ${cls}" type="button" data-a="ag-di-jour" data-id="${d}" data-q="${esc(m)}" data-r="${v}" aria-pressed="${r === v}" aria-label="${esc(m)} : ${x.toLowerCase()}">${x}</button>`;
+    return `<div class="rg ag-qui"><span><b>${esc(m)}</b>${t ? `<em>${esc(maju(t))}</em>` : ''}</span><span class="ag-deux">${b('oui', 'Dispo', 'ag-oui')}${b('non', 'Pas dispo', 'ag-non')}</span></div>`;
+  };
 
   /* ---------- Feuilles ---------- */
   const fJour = d => ({ rendu: () => {
     const xs = entre(d, d), ab = absents(d);
-    return { sur: 'Calendrier', titre: maju(long(d)), corps: (xs.map(x => rang(x, false)).join('') || '<p class="doux">Rien de prévu ce jour-là.</p>') + (ab.length ? `<p class="sur sec">Pas dispo</p>${ab.map(rangAbs).join('')}` : ''), pied: `<button class="btn or large" type="button" data-a="ag-ajouter" data-id="${d}" aria-haspopup="menu">${ico('plus')}Ajouter</button>` };
+    return { sur: 'Calendrier', titre: maju(long(d)), corps: (xs.map(x => rang(x, false)).join('') || '<p class="doux">Rien de prévu ce jour-là.</p>') + (d >= auj() ? `<p class="sur sec">Qui est dispo ?</p>${moiDabord().map(m => rangQui(m, d)).join('')}` : ab.length ? `<p class="sur sec">Pas dispo</p>${ab.map(rangAbs).join('')}` : ''), pied: `<button class="btn or large" type="button" data-a="ag-ajouter" data-id="${d}" aria-haspopup="menu">${ico('plus')}Ajouter</button>` };
   } });
 
   const ligne = (a, x, i, t, s, fin, plusAttr = '') => `<button class="rg" type="button" data-a="${a}" data-id="${esc(x.ref)}" ${plusAttr}><span class="vig">${ico(i)}</span><span><b>${esc(t)}</b>${s ? `<em class="ag-pre">${esc(s)}</em>` : ''}</span>${fin ? `<span class="fin">${fin}</span>` : ''}</button>`;
@@ -117,7 +173,7 @@ window.Agenda = outil => {
     const tete = `<p class="ag-quand">${esc(periode(x))}${x.heure ? `<br>${esc(horaire(x))}` : ''}</p>${x.ville ? `<p class="doux">${esc(x.ville)}</p>` : ''}${etiquette(x) ? `<p class="ag-statut ${classe(x)}">${x.annule ? (x.genre === 'concert' ? 'Concert annulé' : 'Date annulée') : 'À confirmer'}</p>` : ''}`;
     if (x.genre === 'concert') {
       const r = [...(o.route || [])].sort((a, b) => minutes(a.h) - minutes(b.h)), place = o.place || {}, adr = place.adresse || (l && [l.adr, l.ville].filter(Boolean).join(', ')) || '', c = l ? coords(l) : {};
-      return { sur: 'Concert', titre: x.nom, outils, corps: `${tete}${ab.length && !x.annule ? `<p class="ag-alerte danger">${esc(liste(ab))} pas dispo ce jour-là</p>` : ''}
+      return { sur: 'Concert', titre: x.nom, outils, corps: `${tete}${ab.length && !x.annule ? `<p class="ag-alerte danger">${esc(liste(ab))} pas dispo ce jour-là</p>` : ''}${x.annule || passe || !dispos(x.date).length ? '' : `<p class="ag-ligne"><span>Dispo</span><b class="ag-ok">${esc(dispos(x.date).length === membres().length ? 'Tout le groupe' : liste(dispos(x.date)))}</b></p>`}
         ${x.option ? `<button class="btn or large" type="button" data-a="ag-statut" data-id="${esc(ref)}" data-s="" style="margin-top:14px">${ico('ok')}Confirmer la date</button>` : ''}
         ${o.duree ? `<p class="petit doux" style="margin-top:10px">Durée demandée : ${esc(o.duree)} min</p>` : ''}
         <div class="ligne-h ag-sec"><h3>Feuille de route</h3><button class="voir petit" type="button" data-a="ag-etape" data-id="${esc(ref)}">${ico('plus', 16)}Une étape</button></div>
@@ -135,7 +191,7 @@ window.Agenda = outil => {
     const p = presences(x), mienne = reponse(x, moi), groupe = (t, ms, cls) => ms.length ? `<p class="ag-ligne"><span>${t}</span><b class="${cls}">${esc(liste(ms))}</b></p>` : '';
     return { sur: x.genre === 'repet' ? (x.serie ? `Répète, ${x.serie.pas > 1 ? `un ${JOURS[rangJour(x.serie.date)]} sur deux` : `tous les ${JOURS[rangJour(x.serie.date)]}s`}` : 'Répète') : o.cat || 'Événement', titre: x.nom, outils, corps: `${tete}${x.seule ? '<p class="petit doux">Cette date a ses propres horaires ou son propre lieu.</p>' : ''}
       ${x.annule ? '' : `<div class="ag-rep" role="group" aria-label="Ta réponse"><button class="btn ${mienne === 'oui' ? 'or' : ''}" type="button" data-a="ag-rep" data-id="${esc(ref)}" data-r="oui" aria-pressed="${mienne === 'oui'}">Je viens</button><button class="btn ${mienne === 'non' ? 'non' : ''}" type="button" data-a="ag-rep" data-id="${esc(ref)}" data-r="non" aria-pressed="${mienne === 'non'}">Je peux pas</button></div>
-      <h3 class="ag-sec">Présences, ${p.oui.length}/${membres().length}</h3>${groupe('Vient', p.oui, '')}${groupe('Ne vient pas', p.non, 'danger')}${groupe('Pas répondu', p[''], 'doux')}`}
+      <h3 class="ag-sec">Présences, ${p.oui.length}/${membres().length}</h3>${groupe('Vient', p.oui, '')}${groupe('Ne vient pas', p.non, 'danger')}${groupe('Pas répondu', p[''].map(m => !passe && dispo(m, x.date) === 'oui' ? `${m} (dispo)` : m), 'doux')}`}
       ${absents(x.date, x.au || x.date).filter(a => a.motif).map(a => `<p class="petit doux">${esc(a.qui)} : ${esc(a.motif)}</p>`).join('')}
       ${x.genre === 'repet' ? `<h3 class="ag-sec">Au programme</h3>${ligneSet(x)}${travail(x).map(m => `<button class="rg" type="button" data-a="r-fiche" data-id="${esc(m.id)}"><span class="vig">${ico('musique')}</span><span><b>${esc(m.titre)}</b><em>${esc(m.artiste || '')}</em></span>${ico('droite', 16)}</button>`).join('')}${ligne('ag-morceaux', x, 'plus', travail(x).length ? 'Changer les morceaux' : 'Choisir des morceaux à retravailler', '', '')}${ligne('ag-texte', x, 'note', o.programme ? 'À savoir' : 'Ajouter une note', o.programme, o.programme ? 'Modifier' : '', 'data-c="programme"')}` : ''}
       ${x.genre === 'repet' && x.date <= auj() ? `<h3 class="ag-sec">Bilan</h3>${ligne('ag-texte', x, 'ok', o.bilan ? 'Ce qu\'on a fait' : 'Noter le bilan', o.bilan || 'Temps de travail, morceaux au point', o.bilan ? 'Modifier' : '', 'data-c="bilan"')}` : ''}
@@ -166,7 +222,8 @@ window.Agenda = outil => {
       const v = d.value;
       if (zone) {
         const fin = f.elements.au && f.elements.au.value > v ? f.elements.au.value : v, qui = v ? nomsAbsents(v, fin) : [], xs = v ? entre(v, fin).filter(x => !x.annule && !(moiMeme && moiMeme.ref === x.ref) && !(moiMeme && moiMeme.serie && x.serie === moiMeme.serie)) : [];
-        zone.innerHTML = [qui.length ? `<b>${esc(liste(qui))} pas dispo.</b>` : '', xs.length ? `Déjà prévu : ${esc(xs.map(x => x.nom).join(', '))}.` : ''].filter(Boolean).join(' ');
+        const la = v && v >= auj() ? dispos(v) : [];
+        zone.innerHTML = [qui.length ? `<b>${esc(liste(qui))} pas dispo.</b>` : '', la.length ? `<span class="ag-ok">${la.length === membres().length ? 'Tout le groupe est dispo.' : `Dispo : ${esc(liste(la))}.`}</span>` : '', xs.length ? `Déjà prévu : ${esc(xs.map(x => x.nom).join(', '))}.` : ''].filter(Boolean).join(' ');
       }
       const pas = f.elements.pas ? +f.elements.pas.value : 0, bloc = $('[data-serie]', el);
       if (bloc) bloc.hidden = !pas;
@@ -175,7 +232,7 @@ window.Agenda = outil => {
     f.addEventListener('input', voir); voir();
   }
 
-  const fAbsent = d => ({ fixe: true, saisie: true, rendu: () => ({ sur: 'Calendrier', titre: 'Pas dispo', corps: `<form id="f-ag" data-f="ag-absent">${ch('Du', 'du', d || auj(), 'date', 'required')}${ch('Au (facultatif)', 'au', '', 'date')}${ch('Pourquoi ? (facultatif)', 'motif', '', 'text', 'maxlength="120" placeholder="Vacances, boulot"')}</form><p class="petit">Le groupe verra ton absence sur le calendrier et sous chaque date concernée.</p>`, pied: '<button class="btn or large" type="submit" form="f-ag">Ajouter</button>' }) });
+  const fAbsent = d => ({ fixe: true, saisie: true, rendu: () => ({ sur: 'Calendrier', titre: 'Une absence', corps: `<form id="f-ag" data-f="ag-absent"><p class="petit">Qui n'est pas dispo ?</p>${puces('qui', moi, moiDabord().map(m => [m, m]))}${ch('Du', 'du', d || auj(), 'date', 'required')}${ch('Au (facultatif)', 'au', '', 'date')}${ch('Pourquoi ? (facultatif)', 'motif', '', 'text', 'maxlength="120" placeholder="Vacances, boulot"')}</form><p class="petit">Le groupe verra cette absence sur le calendrier et sous chaque date concernée.</p>`, pied: '<button class="btn or large" type="submit" form="f-ag">Ajouter</button>' }) });
   const fEtape = (ref, id) => ({ fixe: true, saisie: true, ref, etape: id, rendu: () => {
     const e = ((trouver(ref).o.route || []).find(k => k.id === id)) || {};
     return { sur: 'Feuille de route', titre: id ? 'Modifier l\'étape' : 'Une étape', corps: `<form id="f-ag" data-f="ag-etape">${ch('Heure', 'h', e.h, 'time', 'required')}${ch('Quoi ?', 't', e.t, 'text', 'required maxlength="120"')}</form>${id ? '<button class="btn contour" type="button" data-a="ag-etape-retire">Retirer cette étape</button>' : ''}`, pied: '<button class="btn or large" type="submit" form="f-ag">Enregistrer</button>' };
@@ -216,8 +273,10 @@ window.Agenda = outil => {
   const poser = (o, k, v) => { if (v === '' || v === undefined || v === null) delete o[k]; else o[k] = v; };
   const signe = { par: moi };
   const fermerTout = n => { while (n-- > 0) fermer(); };
-  const items = d => [['cafe-concert', 'Concert', '', () => ouvrir(fSaisie('concert', { d }))], ['reveil', 'Répète', 'Une fois ou chaque semaine', () => ouvrir(fSaisie('repet', { d }))], ['asso', 'Événement', 'Séance photo, réunion, repas', () => ouvrir(fSaisie('evt', { d }))], ['x', 'Pas dispo', 'Une absence, seulement la tienne', () => ouvrir(fAbsent(d))]];
+  const items = d => [['cafe-concert', 'Concert', '', () => ouvrir(fSaisie('concert', { d }))], ['reveil', 'Répète', 'Une fois ou chaque semaine', () => ouvrir(fSaisie('repet', { d }))], ['asso', 'Événement', 'Séance photo, réunion, repas', () => ouvrir(fSaisie('evt', { d }))], ['x', 'Absence', 'La tienne ou celle d\'un autre', () => ouvrir(fAbsent(d))]];
   const actif = f => { const x = trouver(f.ref); if (!x) toast('Cette date vient d\'être retirée.'); return x; };
+  /* Le calendrier est redessiné à chaque réponse : le clavier garde sa place. */
+  const viser = (a, id) => { const b = $$(`[data-a=${a}]`, zone).find(k => k.dataset.id === id); if (b) b.focus({ preventScroll: true }); };
   const A = {
     'ag-filtre': b => { vue.filtre = b.dataset.id; dessiner(); },
     'ag-mois': b => { const n = +b.dataset.id; if (!n) vue.mois = auj().slice(0, 7); else { const [a, m] = vue.mois.split('-').map(Number); vue.mois = iso(new Date(a, m - 1 + n, 1)).slice(0, 7); } dessiner(); },
@@ -237,7 +296,15 @@ window.Agenda = outil => {
     'ag-morceaux': b => ouvrir(fMorceaux(b.dataset.id)), 'ag-morceau': b => { const x = trouver(haute().ref), id = b.dataset.id; if (!x) return; defaire(() => { const o = ecrire(x), l = o.morceaux || []; poser(o, 'morceaux', l.includes(id) ? l.filter(k => k !== id) : [...l, id]); if (o.morceaux && !o.morceaux.length) delete o.morceaux; }); },
     'ag-type': b => { const x = trouver(b.dataset.id), u = defaire(() => { x.o.route = ROUTE.map(([a, t]) => ({ id: uid('e'), h: a, t })); }); toast('Déroulé type ajouté, règle les heures', 'Annuler', u); },
     'ag-etape-retire': () => { const f = haute(), x = actif(f); fermer(); if (!x) return; const u = defaire(() => { x.o.route = (x.o.route || []).filter(e => e.id !== f.etape); }); toast('Étape retirée', 'Annuler', u); },
-    'ag-abs-retire': b => { const u = defaire(() => { const E = etat(); E.absences = E.absences.filter(a => a.id !== b.dataset.id); }); toast('Absence retirée', 'Annuler', u); },
+    'ag-abs-retire': b => { const a = etat().absences.find(k => k.id === b.dataset.id); if (!a) return; const u = defaire(() => { const E = etat(); E.absences = E.absences.filter(k => k.id !== a.id); }); toast(a.qui === moi ? 'Absence retirée' : `Absence de ${a.qui} retirée`, 'Annuler', u); },
+    'ag-dispos': () => { vue.dispos = !vue.dispos; vue.qui = moi; vue.note = 'oui'; if (vue.dispos && vue.mois < auj().slice(0, 7)) vue.mois = auj().slice(0, 7); dessiner(); $('[data-a=ag-dispos]', zone).focus({ preventScroll: true }); },
+    'ag-qui': b => { vue.qui = b.dataset.id; dessiner(); viser('ag-qui', vue.qui); }, 'ag-note': b => { vue.note = b.dataset.id; dessiner(); viser('ag-note', vue.note); },
+    'ag-di': b => { const d = b.dataset.id; defaire(() => noterJour(vue.qui, d, dispo(vue.qui, d) === vue.note ? '' : vue.note)); viser('ag-di', d); },
+    'ag-di-jour': b => { const { id: d, q, r } = b.dataset; defaire(() => noterJour(q, d, dispo(q, d) === r ? '' : r)); },
+    'ag-remplir': b => {
+      const js = joursDuMois(vue.mois).filter(d => (b.dataset.id === 'mois' || [4, 5].includes(rangJour(d))) && !dispo(vue.qui, d)); if (!js.length) return toast('Ces jours ont déjà une réponse.');
+      const u = defaire(() => js.forEach(d => noterJour(vue.qui, d, vue.note))); viser('ag-remplir', b.dataset.id); toast(`${pl(js.length, 'jour')} ${js.length > 1 ? 'notés' : 'noté'} « ${vue.note === 'oui' ? 'dispo' : 'pas dispo'} »${vue.qui === moi ? '' : ` pour ${vue.qui}`}`, 'Annuler', u);
+    },
     'ag-copier': async () => { const m = $('#f-ag').elements.m; try { await navigator.clipboard.writeText(m.value); toast('Message copié'); } catch { m.select(); toast('Copie le texte sélectionné à la main.'); } },
     'ag-export': () => { const xs = entre(auj(), plus(auj(), 365)).filter(x => !x.annule); if (!xs.length) return toast('Rien à venir dans le calendrier.'); telecharger('cosmicats-calendrier.ics', ics(xs), 'text/calendar'); toast(`${pl(xs.length, 'date')} dans le fichier. Il ne se met pas à jour tout seul.`); },
     'ag-plus': b => {
@@ -300,7 +367,7 @@ window.Agenda = outil => {
     },
     'ag-absent': f => {
       const du = val(f, 'du'), au = val(f, 'au') || du; if (au < du) return toast('La fin est avant le début.');
-      fermer(); const u = defaire(() => { const a = { id: uid('ab'), qui: moi, du, au }; poser(a, 'motif', val(f, 'motif')); etat().absences.push(a); }); toast('Absence notée, le groupe la voit', 'Annuler', u);
+      const qui = val(f, 'qui') || moi; fermer(); const u = defaire(() => { const a = { id: uid('ab'), qui, du, au, ...parMoi(qui) }; poser(a, 'motif', val(f, 'motif')); etat().absences.push(a); oterDispos(qui, du, au); }); toast(qui === moi ? 'Absence notée, le groupe la voit' : `Absence de ${qui} notée, le groupe la voit`, 'Annuler', u);
     },
     'ag-etape': f => { const s = haute(), x = actif(s); fermer(); if (!x) return; defaire(() => { const r = (x.o.route || []).filter(e => e.id !== s.etape); x.o.route = [...r, { id: s.etape || uid('e'), h: val(f, 'h'), t: val(f, 't') }]; }); },
     'ag-place': f => { const s = haute(), x = actif(s); fermer(); if (!x) return; defaire(() => { const p = {}; for (const k of Object.keys(PLACE)) poser(p, k, val(f, k)); x.o.place = p; }); },
@@ -312,5 +379,5 @@ window.Agenda = outil => {
   const dessiner = () => zone && !zone.hidden && peindre(zone);
   /* Une soirée où le groupe peut jouer : ni concert, ni événement, ni absence. Une répète se déplace. */
   const libre = d => !entre(d, d).some(x => !x.annule && x.genre !== 'repet') && !absents(d).length;
-  return { A, FORM, surveiller, libre, peindre: el => { zone = el; peindre(el); }, attente: () => entre(auj(), plus(auj(), 30)).filter(x => x.genre !== 'concert' && !x.annule && !reponse(x, moi)).length };
+  return { A, FORM, surveiller, libre, absents: d => nomsAbsents(d), dispos: d => [dispos(d).length, membres().length], peindre: el => { zone = el; peindre(el); }, attente: () => entre(auj(), plus(auj(), 30)).filter(x => x.genre !== 'concert' && !x.annule && !reponse(x, moi)).length };
 };

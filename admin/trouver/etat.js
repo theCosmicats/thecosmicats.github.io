@@ -2,7 +2,7 @@
    Sert à l'annulation, et à la synchronisation dans la version du groupe. */
 (() => {
   'use strict';
-  const COLS = ['pistes', 'concerts', 'contacts', 'ajoutes', 'morceaux', 'setlists', 'agenda', 'series', 'absences', 'reglages'];
+  const COLS = ['pistes', 'concerts', 'contacts', 'ajoutes', 'morceaux', 'setlists', 'agenda', 'series', 'absences', 'dispos', 'reglages'];
   const LISTES = { pistes: 'histo', setlists: 'items' }; // listes comparées ligne par ligne : deux membres peuvent y ajouter en même temps
   const copie = x => JSON.parse(JSON.stringify(x));
   const trie = (_, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(k => [k, x[k]])) : x;

@@ -3,7 +3,7 @@
    une phrase dont l'information manque n'est pas écrite. Rien ne part tout seul, c'est la messagerie du membre qui envoie. */
 window.Demarcher = outil => {
   'use strict';
-  const { $, $$, esc, ico, plat, url, iso, auj, dans, jour, ouvrir, fermer, haute, toast, defaire, etat, lieux, coords, telHref, messenger, km, kmTxt, coeur, joue, pisteDe, ajouterPiste, noterEchange, vig, lieuxN, TYPES, STYLES, G, moi, fiche, libre } = outil;
+  const { $, $$, esc, ico, plat, url, iso, auj, dans, jour, ouvrir, fermer, haute, toast, defaire, etat, lieux, coords, telHref, messenger, km, kmTxt, coeur, joue, pisteDe, ajouterPiste, noterEchange, vig, lieuxN, TYPES, STYLES, G, moi, fiche, libre, absents, dispos } = outil;
   const PAR_SERIE = 10;
   const DISTANCES = [[15, '15 km'], [30, '30 km'], [60, '60 km'], [0, 'Partout']];
   const vue = { types: new Set(), dist: 30, mois: new Set(), dates: new Set(), mail: false, file: [], i: 0, faits: 0 };
@@ -135,11 +135,13 @@ Contact : ${f.email}` : ''}`; };
   const puce = (a, id, on, t) => `<button class="puce" type="button" data-a="${a}" data-id="${esc(id)}" aria-pressed="${!!on}">${esc(t)}</button>`;
   /* Le mois propose ses vendredis et samedis libres ; toute autre date s'ajoute à la main. */
   const petite = d => midi(d).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+  /* Combien de musiciens ont dit être dispo ce soir-là, si quelqu'un l'a noté. */
+  const quiPeut = d => { const [n, t] = dispos(d); return !n ? '' : n === t ? ' · tous dispo' : ` · ${n}/${t} dispo`; };
   const choixDates = x => {
     const ds = [...new Set([...soirees(x).filter(libre), ...aVenir(x)])].sort();
     return `<p class="sur sec">Pour jouer quand ?</p><div class="choix">${prochainsMois().map(m => puce('d-mois', m, x.mois.has(m), maju(moisDe(m + '-01')))).join('')}</div>
-      <p class="sur sec">Les dates à proposer dans le mail</p><p class="petit doux">${x.mois.size ? 'Les vendredis et samedis libres de ton calendrier. Coche celles que tu veux proposer.' : 'Choisis un mois pour voir ses vendredis et samedis libres, ou ajoute la date de ton choix.'}</p>
-      ${ds.length ? `<div class="choix">${ds.map(d => puce('d-date', d, x.dates.has(d), petite(d))).join('')}</div>` : ''}
+      <p class="sur sec">Les dates à proposer dans le mail</p><p class="petit doux">${x.mois.size ? 'Les vendredis et samedis sans concert ni absence. Coche ceux que tu veux proposer.' : 'Choisis un mois pour voir ses vendredis et samedis libres, ou ajoute la date de ton choix.'}</p>
+      ${ds.length ? `<div class="choix">${ds.map(d => puce('d-date', d, x.dates.has(d), petite(d) + quiPeut(d))).join('')}</div>` : ''}
       <div class="actions"><input class="entree" style="flex:1;min-width:0;margin:0" type="date" name="d-autre" min="${dans(1)}" aria-label="Une autre date"><button class="btn" type="button" data-a="d-ajout">Ajouter</button></div>`;
   };
   const resume = x => { const ds = aVenir(x); return ds.length ? ds.map(petite).join(', ') : periode(x) ? maju(periode(x)) + ', sans date précise' : 'Aucune pour le moment'; };
@@ -200,7 +202,7 @@ Contact : ${f.email}` : ''}`; };
     'd-ajout': () => {
       const f = haute(), i = $('[name=d-autre]', f.el), d = i.value; if (!d) return toast('Choisis une date.');
       if (d <= auj()) return toast('Cette date est passée.');
-      f.choix.dates.add(d); i.value = ''; outil.peindre(); if (!libre(d)) toast(`Attention, le ${jour(d)} est déjà pris dans le calendrier.`);
+      f.choix.dates.add(d); i.value = ''; outil.peindre(); if (!libre(d)) { const a = absents(d); toast(a.length ? `Attention, ${a.join(', ')} : pas dispo le ${jour(d)}.` : `Attention, le ${jour(d)} est déjà pris dans le calendrier.`); }
     },
     'd-dates': () => { const f = haute(), l = f.fiche(); if (l) ouvrir(fDates(f, l)); }, 'd-dates-ok': () => { const { lettre, choix } = haute(); fermer(); changerDates(lettre, choix); },
     'd-mail': () => { vue.mail = !vue.mail; outil.peindre(); },
