@@ -21,8 +21,9 @@
     return o.map(x => raccourci(x, z, w));
   }
 
-  /* x : { nom, rangs }. Un rang : { titre, ton, bpm, memo, parties } pour un morceau, { pause } pour une pause ou une annonce.
-     o : { ton, bpm, memo, parties }, ce qu'on montre. */
+  /* x : { nom, rangs }. Un rang : { titre, ton, bpm, memo, parties, grilles } pour un morceau, { pause } pour une pause ou une annonce.
+     Une grille : { titre, lignes }, chaque ligne étant une liste de cases.
+     o : { ton, bpm, memo, parties, grilles }, ce qu'on montre. */
   function composer(x, o) {
     const pages = [], l = x.rangs, ms = l.filter(r => !r.pause); let p, n = 0;
     const txt = (t, x, y, z, b, al, c = 0) => p.push({ t, x, y, z, b, al, c }), trait = (x, y, X, Y, w = .6, c = .72) => p.push({ x, y, X, Y, w, c });
@@ -67,7 +68,34 @@
       const C = B + (t.l.length - 1) * t.z * 1.12; b.forEach((s, j) => txt(s, X, C + z * 1.36 + j * z * 1.28, z, 0, 'l', .25)); y += h;
     });
     if (!l.length) tete();
+    if (o.grilles) suite();
     return pages;
+
+    /* Les grilles d'accords, après la setlist : quatre cases par rang. Un morceau reste d'un bloc tant qu'il tient sur une page. */
+    function suite() {
+      const R = 26, W = (L - 2 * M) / 4; let y = 1e9; const page = () => { p = []; pages.push(p); y = M; };
+      ms.forEach((r, i) => {
+        if (!r.grilles?.length || ms.findIndex(x => x.id === r.id) < i) return;
+        const gs = r.grilles.map(g => ({ t: simple(g.titre), rs: g.lignes.flatMap(c => { const q = []; for (let k = 0; k < c.length; k += 4) q.push(c.slice(k, k + 4).map(simple)); return q; }) }));
+        const nom = `${i + 1}. ${court(r.titre) || 'Sans titre'}`, h = 30 + gs.reduce((a, g) => a + (g.t ? 17 : 0) + g.rs.length * R + 8, 0);
+        if (y + h > BAS && y > M) page();
+        const entete = s => { txt(raccourci(s, 18, L - 2 * M - 170, 1), M, y + 18, 18, 1); txt([cle(r.ton), r.bpm && `${r.bpm} BPM`].filter(Boolean).join(', '), L - M, y + 18, 13, 0, 'r', .25); y += 30; };
+        entete(nom);
+        for (const g of gs) {
+          if (y + (g.t ? 17 : 0) + R > BAS) { page(); entete(nom + ' (suite)'); }
+          if (g.t) { txt(raccourci(g.t, 11, L - 2 * M), M, y + 11, 11, 0, 'l', .35); y += 17; }
+          for (const c of g.rs) {
+            if (y + R > BAS) { page(); entete(nom + ' (suite)'); }
+            trait(M, y, M + W * c.length, y, .7, .55); trait(M, y + R, M + W * c.length, y + R, .7, .55);
+            for (let k = 0; k <= c.length; k++) trait(M + W * k, y, M + W * k, y + R, .7, .55);
+            c.forEach((a, k) => { let z = 15; while (z > 8 && large(a, z, 1) > W - 12) z -= .5; txt(raccourci(a, z, W - 12, 1), M + W * k + 7, y + R * .67, z, 1); });
+            y += R;
+          }
+          y += 8;
+        }
+        y += 18;
+      });
+    }
   }
 
   /* ---------- Le PDF ---------- */

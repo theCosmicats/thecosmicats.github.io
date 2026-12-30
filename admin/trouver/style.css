@@ -225,6 +225,9 @@ button.vig:hover { background: var(--violet); }
 .acc i { position: absolute; left: 0; bottom: 100%; font-style: normal; font-weight: 600; font-size: 14px; line-height: 1.1; color: var(--violet); white-space: nowrap; }
 .feuille-m p.avec + p.avec { padding-top: .9em; } .feuille-m p.avec .acc { margin-top: .95em; }
 .notes { white-space: pre-wrap; overflow-wrap: anywhere; }
+.feuille-m .grille { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 6px 0; padding: 0 1px 1px 0; }
+.feuille-m .grille b { margin: 0 -1px -1px 0; padding: 6px 8px; border: 1px solid var(--trait); font-weight: 600; }
+.scene-dit { margin-top: 12px; }
 .feuille-t { min-height: 46vh !important; }
 .suite { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .sets { margin-top: 12px; }

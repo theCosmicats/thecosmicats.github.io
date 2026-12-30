@@ -12,7 +12,7 @@ window.Repertoire = o => {
   const total = s => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`; };
   /* « 3:45 », « 3'45 » ou « 4 » (minutes). Vide : 0. Illisible : null. */
   const secondes = t => { t = t.trim(); if (!t) return 0; const m = t.match(/^(\d{1,3})(?:\s*[:'’h]\s*(\d{1,2}))?\s*(?:min|mn|"|”)?$/); return m && +(m[2] || 0) < 60 ? m[1] * 60 + +(m[2] || 0) : null; };
-  const compo = m => plat(m.artiste) === plat(G.nom), paroles = m => (m.feuille || '').split('\n').some(l => l.trim() && !/^\s*#/.test(l));
+  const compo = m => plat(m.artiste) === plat(G.nom), paroles = m => (m.feuille || '').split('\n').some(l => l.trim() && !/^\s*#/.test(l) && !l.includes('|'));
   const carac = m => [m.ton, m.bpm ? `${m.bpm} BPM` : '', m.duree ? mn(m.duree) : ''].filter(Boolean).join(' · ');
   const niveau = m => `<span class="niv" role="img" aria-label="Niveau ${m.niveau || 0} sur 5${m.niveau ? ', ' + NIVEAUX[m.niveau] : ''}">${[1, 2, 3, 4, 5].map(i => `<i${i <= (m.niveau || 0) ? ' class="on"' : ''}></i>`).join('')}</span>`;
   const perdu = () => { o.fermer(); o.toast("Cet élément vient d'être retiré."); };
@@ -122,7 +122,24 @@ window.Repertoire = o => {
     r.forEach(p => { while (p.lignes.length && !p.lignes[p.lignes.length - 1].trim()) p.lignes.pop(); vu[p.nom] = (vu[p.nom] || 0) + 1; p.titre = p.nom && n[p.nom] > 1 && !/\d$/.test(p.nom) ? `${p.nom} ${vu[p.nom]}` : p.nom; });
     return r;
   }
+  /* Une ligne avec des barres est une grille : « Gm | Dm | Bb | A ». */
+  const cases = (l, ton = 0, bemol = false) => l.split('|').map(c => c.trim().split(/\s+/).map(a => transposer(a, ton, bemol)).join(' ')).filter(Boolean);
+  const enBemol = t => /(?:\[|\||^|\s)[A-G]b/m.test((t || '').split('\n').map(l => l.includes('|') ? l : (l.match(/\[[^\]\s]+\]/g) || []).join(' ')).join('\n'));
+  const aAccords = t => /\[[A-G][^\]\s]{0,11}\]/.test(t || '') || (t || '').split('\n').some(l => !/^\s*#/.test(l) && l.includes('|') && cases(l).length);
+  /* Les grilles d'un morceau, partie par partie. Sans ligne à barres, les accords placés sur les paroles, ligne par ligne.
+     Les parties qui ont la même grille sont réunies. */
+  function grilles(m) {
+    const r = [];
+    for (const p of decouper(m.feuille)) {
+      const g = p.lignes.filter(l => l.includes('|')).map(l => cases(l)), l = (g.length ? g : p.lignes.map(l => [...l.matchAll(/\[([^\]\s]{1,12})\]/g)].map(x => x[1]).filter(a => ACCORD.test(a)))).filter(x => x.length);
+      if (!l.length) continue;
+      const k = JSON.stringify(l), d = r.find(x => x.k === k);
+      if (!d) r.push({ k, noms: p.titre ? [p.titre] : [], lignes: l }); else if (p.titre) d.noms.push(p.titre);
+    }
+    return r.map(x => ({ titre: x.noms.join(', '), lignes: x.lignes }));
+  }
   function ligne(l, ton, bemol, accords) {
+    if (l.includes('|')) return accords ? `<p class="grille">${cases(l, ton, bemol).map(c => `<b>${esc(c)}</b>`).join('')}</p>` : '';
     const b = l.split(/\[([^\]\s]{1,12})\]/); if (b.length === 1) return `<p>${esc(l) || '&nbsp;'}</p>`;
     if (!accords) return `<p>${esc(b.filter((_, i) => i % 2 === 0).join(''))}</p>`;
     let h = esc(b[0]);
@@ -222,7 +239,7 @@ window.Repertoire = o => {
   /* ---------- Panneaux ---------- */
   const fMorceau = (id, set) => { const s = { id, set, ton: 0, accords: true }; return { s, rendu: () => {
     const m = morceau(s.id); if (!m) return null;
-    const ps = decouper(m.feuille), bemol = /\[[A-G]b/.test(m.feuille || ''), ac = /\[[A-G][^\]\s]{0,11}\]/.test(m.feuille || ''), dans = E().setlists.filter(x => x.items.some(i => i.m === m.id));
+    const ps = decouper(m.feuille), bemol = enBemol(m.feuille), ac = aAccords(m.feuille), dans = E().setlists.filter(x => x.items.some(i => i.m === m.id));
     const suite = s.set && setlist(s.set) ? compter(setlist(s.set)).ms : [], i = suite.findIndex(x => x.id === m.id);
     return { sur: i >= 0 ? `${i + 1} sur ${suite.length} · ${m.artiste || ''}`.replace(/ · $/, '') : m.artiste || '', titre: m.titre,
       outils: `<button class="rond" type="button" data-a="r-plus" data-id="${esc(m.id)}" aria-label="Plus d'actions" aria-haspopup="menu">${ico('points', 20)}</button>`,
@@ -247,7 +264,7 @@ window.Repertoire = o => {
     champ('t', 'Titre', m?.titre, 'required maxlength="200" autofocus') + (m ? '' : '<div class="idees" hidden></div>') + champ('a', 'Artiste', m ? m.artiste : '', `maxlength="200" placeholder="${esc(G.nom)} pour une compo"`) + `<div class="ch">Enregistrement MP3<div class="fichier"><button class="btn" type="button" data-a="r-mp3-fiche">${ico('import', 18)}<span>${m?.audio ? 'Choisir un autre fichier' : 'Choisir un fichier sur cet appareil'}</span></button><b>${esc(m?.audio?.nom || '')}</b></div></div>`
     + champ('k', 'Tonalité', m?.ton, 'maxlength="40" placeholder="Sol min (Gm)"')
     + champ('b', 'Tempo, en BPM', m?.bpm, 'type="number" min="20" max="400" inputmode="numeric"') + champ('d', 'Durée', m?.duree ? mn(m.duree) : '', 'maxlength="8" placeholder="3:45"') + champ('g', 'Accordage', m?.accordage, 'maxlength="60"') + champ('u', "Ou un lien vers l'enregistrement, s'il est déjà en ligne", m?.audio?.url, 'type="url" maxlength="1000"'), m ? 'Enregistrer' : vue.onglet === 'essai' ? 'Proposer' : 'Ajouter au répertoire');
-  const fFeuille = m => fSaisie(m.titre, 'Structure et paroles', 'r-feuille', m.id, `<p class="petit">Une ligne qui commence par # ouvre une partie. Les accords s'écrivent entre crochets : [Gm].</p><div class="choix" style="margin-top:12px">${PARTIES.map(p => `<button class="puce" type="button" data-a="r-partie" data-id="${p}">${p}</button>`).join('')}</div><textarea class="entree feuille-t" name="t" aria-label="Structure et paroles" maxlength="20000" spellcheck="false">${esc(m.feuille || '')}</textarea>`);
+  const fFeuille = m => fSaisie(m.titre, 'Structure et paroles', 'r-feuille', m.id, `<p class="petit">Une ligne qui commence par # ouvre une partie. Les accords s'écrivent entre crochets dans les paroles : [Gm]. Une grille s'écrit avec des barres, une case par mesure : Gm | Dm | Bb | A.</p><div class="choix" style="margin-top:12px">${PARTIES.map(p => `<button class="puce" type="button" data-a="r-partie" data-id="${p}">${p}</button>`).join('')}</div><textarea class="entree feuille-t" name="t" aria-label="Structure et paroles" maxlength="20000" spellcheck="false">${esc(m.feuille || '')}</textarea>`);
   const fNotes = m => fSaisie(m.titre, 'Notes', 'r-notes', m.id, `<textarea class="entree" name="t" rows="12" autofocus aria-label="Notes" maxlength="10000">${esc(m.notes || '')}</textarea>`);
   const fMemo = m => fSaisie(m.titre, 'Pense-bête', 'r-memo', m.id, `<textarea class="entree" name="t" rows="4" autofocus aria-label="Pense-bête" maxlength="400" placeholder="Matt lance 1234, intro classique">${esc(m.memo || '')}</textarea>`);
   const fSet = s => fSaisie('Setlists', s ? 'Réglages de la setlist' : 'Nouvelle setlist', 's-reglages', s ? s.id : '', champ('n', 'Nom', s?.nom, 'required maxlength="200" autofocus') + champ('v', 'Durée visée, en minutes', s?.vise || '', 'type="number" min="0" max="600" inputmode="numeric"') + champ('e', 'Temps entre deux morceaux, en secondes', s ? s.ecart || 0 : 30, 'type="number" min="0" max="600" inputmode="numeric"'), s ? 'Enregistrer' : 'Créer');
@@ -266,14 +283,19 @@ window.Repertoire = o => {
   }
 
   /* La feuille de scène : aperçu et choix dans un panneau, dessin et PDF dans scene.js. Les choix restent sur l'appareil. */
-  const SCENE = { ton: 'Tonalités', bpm: 'Tempos', memo: 'Pense-bêtes', parties: 'Structure : couplet, refrain…' }, CHOIX = 'tdd/scene';
-  let choixScene = { ton: 1, bpm: 1, memo: 1, parties: 0 }; try { Object.assign(choixScene, JSON.parse(localStorage.getItem(CHOIX))); } catch { /* stockage bloqué */ }
-  const pagesScene = s => window.Scene.composer({ nom: s.nom, rangs: compter(s).l.map(i => { const m = i.m && morceau(i.m); return m ? { titre: m.titre, ton: m.ton, bpm: m.bpm, memo: m.memo, parties: decouper(m.feuille).map(p => p.titre).filter(Boolean) } : { pause: i.pause }; }) }, choixScene);
+  const SCENE = { ton: 'Tonalités', bpm: 'Tempos', memo: 'Pense-bêtes', parties: 'Structure : couplet, refrain…', grilles: 'Grilles d\'accords, à la suite' }, CHOIX = 'tdd/scene';
+  let choixScene = { ton: 1, bpm: 1, memo: 1, parties: 0, grilles: 0 }; try { Object.assign(choixScene, JSON.parse(localStorage.getItem(CHOIX))); } catch { /* stockage bloqué */ }
+  const pagesScene = s => window.Scene.composer({ nom: s.nom, rangs: compter(s).l.map(i => { const m = i.m && morceau(i.m); return m ? { id: m.id, titre: m.titre, ton: m.ton, bpm: m.bpm, memo: m.memo, parties: decouper(m.feuille).map(p => p.titre).filter(Boolean), grilles: grilles(m) } : { pause: i.pause }; }) }, choixScene);
   const pdfScene = s => window.Scene.pdf(pagesScene(s), s.nom);
   const partageable = () => { try { return !!navigator.canShare?.({ files: [new File([''], 'a.pdf', { type: 'application/pdf' })] }); } catch { return false; } };
   const bPdf = sid => `<button class="btn or large" type="button" data-a="s-scene-pdf" data-id="${esc(sid)}">Enregistrer le PDF</button>`;
+  /* Ce qui est coché mais manque au répertoire. */
+  function manqueScene(s) {
+    const ms = compter(s).ms, dit = (l, quoi, ou) => l.length ? `<p class="petit doux scene-dit">${l.length === ms.length ? 'Aucun morceau n\'a' : l.length > 1 ? `${l.length} morceaux n'ont pas` : `« ${esc(l[0].titre)} » n'a pas`} encore ${quoi}. ${ou}</p>` : '';
+    return (choixScene.ton ? dit(ms.filter(m => !m.ton), 'de tonalité', 'Elle se note sur la fiche du morceau.') : '') + (choixScene.grilles ? dit(ms.filter(m => !grilles(m).length), 'd\'accords', 'Ils se notent sur la fiche du morceau, dans « Structure et paroles ».') : '');
+  }
   const fScene = sid => ({ rendu: () => { const s = setlist(sid); if (!s) return null; return { sur: s.nom, titre: 'Feuille de scène',
-    corps: `<div class="scene"><div class="scene-vue" aria-hidden="true"></div><div>${Object.entries(SCENE).map(([k, t]) => o.coche('s-scene-choix', k, !!choixScene[k], '', t)).join('')}</div></div>`,
+    corps: `<div class="scene"><div class="scene-vue" aria-hidden="true"></div><div>${Object.entries(SCENE).map(([k, t]) => o.coche('s-scene-choix', k, !!choixScene[k], '', t)).join('')}${manqueScene(s)}</div></div>`,
     pied: partageable() ? `<div class="suite">${bPdf(sid)}<button class="btn" type="button" data-a="s-scene-envoi" data-id="${esc(sid)}">Envoyer</button></div>` : bPdf(sid) }; },
     apres: el => { const s = setlist(sid); el.classList.add('large-f'); if (s) $('.scene-vue', el).replaceChildren(...window.Scene.apercu(pagesScene(s))); } });
 
