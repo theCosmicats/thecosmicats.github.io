@@ -241,6 +241,14 @@ button.vig:hover { background: var(--violet); }
 .ordre li { display: grid; grid-template-columns: 32px 30px minmax(0, 1fr) auto 36px; gap: 8px; align-items: center; min-height: 60px; border-top: 1px solid var(--trait); background: #fff; }
 .ordre li:first-child { border-top: 0; }
 .ordre .num { font-size: 18px; font-weight: 600; color: var(--violet); font-variant-numeric: tabular-nums; }
+/* Le pense-bête se lit en entier, sous le titre */
+.ordre li .memo { white-space: pre-line; color: var(--encre2); padding-bottom: 6px; }
+.ordre li:has(.memo) .mo-t { padding-top: 8px; }
+/* La feuille de scène : l'aperçu à côté des choix */
+.feuille.large-f { width: min(960px, 100vw); }
+.scene { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 28px; align-items: start; }
+.scene-vue { display: grid; gap: 14px; justify-items: center; padding: 16px; background: var(--pale); }
+.scene-vue canvas { display: block; width: min(100%, calc((100dvh - 230px) * .7067)); aspect-ratio: 595 / 842; box-shadow: 0 1px 6px rgba(20, 21, 69, .22); }
 .ordre .pause { min-height: 50px; } .ordre .pause .mo-t b { font-weight: 500; color: var(--encre3); }
 .ordre .tenu { background: var(--lilas); position: relative; z-index: 2; }
 .poignee { width: 32px; height: 44px; display: grid; place-items: center; color: var(--encre3); cursor: grab; touch-action: none; }
@@ -328,6 +336,7 @@ button.vig:hover { background: var(--violet); }
   .col, .depots { scroll-snap-align: start; }
   .feuille { top: auto; left: 0; bottom: 0; width: auto; height: 92dvh; border-radius: 6px 6px 0 0; animation-name: monte; }
   .ag-duo { grid-template-columns: minmax(0, 1fr); }
+  .feuille.large-f { width: auto; } .scene { grid-template-columns: minmax(0, 1fr); gap: 12px; } .scene-vue { padding: 10px; } .scene-vue canvas { width: min(100%, 420px); }
 }
 @media (max-width: 640px) {
   .ag-jour { min-height: 58px; padding: 4px; align-items: center; }

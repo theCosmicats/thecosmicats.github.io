@@ -163,7 +163,7 @@ window.Repertoire = o => {
   function compter(s) {
     const l = ordre(s).filter(i => !i.m || morceau(i.m)), ms = l.filter(i => i.m).map(i => morceau(i.m));
     const joues = ms.reduce((n, m) => n + (m.duree || 0), 0), pauses = l.reduce((n, i) => n + (i.m ? 0 : i.duree || 0), 0);
-    return { l, ms, manque: ms.filter(m => !m.duree), duree: joues + pauses + Math.max(0, l.length - 1) * (s.ecart || 0) };
+    return { l, ms, manque: ms.filter(m => !m.duree), duree: joues + pauses + Math.max(0, l.filter(i => i.m || i.duree).length - 1) * (s.ecart || 0) };
   }
   const dates = s => E().concerts.filter(c => c.setlist === s.id).sort((a, b) => a.date.localeCompare(b.date));
   function resume(s) { const c = compter(s); return [N(c.ms.length), !c.ms.length ? '' : c.manque.length ? `${c.manque.length} ${c.manque.length > 1 ? 'durées' : 'durée'} à ajouter` : total(c.duree)].filter(Boolean).join(' · '); }
@@ -186,9 +186,9 @@ window.Repertoire = o => {
       <div class="tete"><h1>${esc(s.nom)}</h1><button class="rond" type="button" data-a="s-plus" data-id="${esc(s.id)}" aria-label="Plus d'actions" aria-haspopup="menu">${ico('points', 20)}</button></div>
       <p class="bilan"><b>${N(c.ms.length)}</b>${c.manque.length < c.ms.length ? `<b>${total(c.duree)}${c.manque.length ? ' au moins' : ''}</b>` : ''}${s.vise ? `<span>${c.manque.length ? `Durée visée : ${total(s.vise * 60)}` : !ecartVise ? 'Pile la durée visée' : ecartVise > 0 ? `${total(ecartVise * 60)} de trop` : `Il reste ${total(-ecartVise * 60)} à remplir`}</span>` : ''}</p>
       ${ds.length ? `<p class="doux">Pour ${esc(ds.map(x => `${x.nom}, ${jour(x.date)}`).join(' et '))}</p>` : ''}
-      <div class="actions larges"><button class="btn or" type="button" data-a="s-ajouter" data-id="${esc(s.id)}">${ico('plus', 18)}Ajouter des morceaux</button><button class="btn" type="button" data-a="s-pause" data-id="${esc(s.id)}">Ajouter une pause</button>${c.manque.length ? `<button class="btn contour" type="button" data-a="s-durees" data-id="${esc(s.id)}">${c.manque.length > 1 ? `Ajouter les ${c.manque.length} durées manquantes` : 'Ajouter la durée manquante'}</button>` : ''}</div>
+      <div class="actions larges"><button class="btn or" type="button" data-a="s-ajouter" data-id="${esc(s.id)}">${ico('plus', 18)}Ajouter des morceaux</button><button class="btn" type="button" data-a="s-pause" data-id="${esc(s.id)}">Ajouter une pause</button><button class="btn" type="button" data-a="s-scene" data-id="${esc(s.id)}">${ico('imprimer', 18)}Feuille de scène</button>${c.manque.length ? `<button class="btn contour" type="button" data-a="s-durees" data-id="${esc(s.id)}">${c.manque.length > 1 ? `Ajouter les ${c.manque.length} durées manquantes` : 'Ajouter la durée manquante'}</button>` : ''}</div>
       ${tempo(c.ms)}
-      <ol class="ordre" id="ordre">${c.l.map(i => { const m = i.m && morceau(i.m), t = m ? m.titre : i.pause; if (m) n++; return `<li data-i="${esc(i.id)}"${m ? '' : ' class="pause"'}><button class="poignee" type="button" data-a="s-poignee" data-id="${esc(i.id)}" aria-label="Déplacer ${esc(t)}. Flèches haut et bas.">${ico('poignee', 18)}</button><span class="num">${m ? n : ''}</span>${m ? `<button class="mo-t" type="button" data-a="r-fiche" data-id="${esc(m.id)}"><b>${esc(t)}</b><em>${esc(m.artiste || '')}</em></button><span class="mo-c">${esc(carac(m))}</span>` : `<button class="mo-t" type="button" data-a="s-pause" data-id="${esc(s.id)}:${esc(i.id)}"><b>${esc(t)}</b></button><span class="mo-c">${i.duree ? mn(i.duree) : ''}</span>`}<button class="rond petit-rond" type="button" data-a="s-oter" data-id="${esc(i.id)}" aria-label="Retirer ${esc(t)}">${ico('x', 16)}</button></li>`; }).join('')}</ol>
+      <ol class="ordre" id="ordre">${c.l.map(i => { const m = i.m && morceau(i.m), t = m ? m.titre : i.pause; if (m) n++; return `<li data-i="${esc(i.id)}"${m ? '' : ' class="pause"'}><button class="poignee" type="button" data-a="s-poignee" data-id="${esc(i.id)}" aria-label="Déplacer ${esc(t)}. Flèches haut et bas.">${ico('poignee', 18)}</button><span class="num">${m ? n : ''}</span>${m ? `<button class="mo-t" type="button" data-a="r-fiche" data-id="${esc(m.id)}"><b>${esc(t)}</b><em>${esc(m.artiste || '')}</em>${m.memo ? `<em class="memo">${esc(m.memo)}</em>` : ''}</button><span class="mo-c">${esc(carac(m))}</span>` : `<button class="mo-t" type="button" data-a="s-pause" data-id="${esc(s.id)}:${esc(i.id)}"><b>${esc(t)}</b></button><span class="mo-c">${i.duree ? mn(i.duree) : ''}</span>`}<button class="rond petit-rond" type="button" data-a="s-oter" data-id="${esc(i.id)}" aria-label="Retirer ${esc(t)}">${ico('x', 16)}</button></li>`; }).join('')}</ol>
       ${c.l.length ? '' : '<p class="vide">La setlist est vide. Ajoute des morceaux du répertoire, puis glisse-les dans l\'ordre.</p>'}`;
   }
 
@@ -232,11 +232,13 @@ window.Repertoire = o => {
         <button class="rg" type="button" data-a="r-modifier" data-id="${esc(m.id)}"><span class="vig">${ico('musique', 20)}</span><span><b>${esc(carac(m)) || 'Tonalité, tempo, durée'}</b>${m.accordage ? `<em>Accordage : ${esc(m.accordage)}</em>` : ''}</span><span class="fin">${carac(m) ? 'Modifier' : 'Ajouter'}</span></button>
         ${m.essai ? '' : `<p class="sec">Où en est le groupe</p><div class="cran" role="radiogroup" aria-label="Niveau">${[1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" data-a="r-niveau" data-id="${n}" aria-checked="${m.niveau === n}" aria-label="${n}, ${NIVEAUX[n]}" class="${n <= (m.niveau || 0) ? 'on' : ''}"></button>`).join('')}<span>${NIVEAUX[m.niveau || 0] || 'Pas encore noté'}</span></div>`}
         ${dans.length ? `<p class="petit doux">Dans ${esc(dans.map(x => x.nom).join(', '))}</p>` : ''}
+        <div class="ligne-h sec-h"><p class="sec">Pense-bête</p><button class="voir petit" type="button" data-a="r-memo" data-id="${esc(m.id)}">${m.memo ? 'Modifier' : 'Ajouter'}</button></div>
+        ${m.memo ? `<p class="notes">${esc(m.memo)}</p>` : '<p class="petit doux">Qui lance quoi, en une ligne. Il est aussi sur la feuille de scène.</p>'}
         <div class="ligne-h sec-h"><p class="sec">Structure et paroles</p><button class="voir petit" type="button" data-a="r-feuille" data-id="${esc(m.id)}">${ps.length ? 'Modifier' : 'Ajouter'}</button></div>
         ${ac ? `<div class="actions"><button class="puce seule" type="button" data-a="r-ton" data-id="-1" aria-label="Un demi-ton plus bas">−</button><span class="petit">${s.ton ? `${s.ton > 0 ? '+' : '−'}${Math.abs(s.ton)} demi-ton${Math.abs(s.ton) > 1 ? 's' : ''}` : "Ton d'origine"}</span><button class="puce seule" type="button" data-a="r-ton" data-id="1" aria-label="Un demi-ton plus haut">+</button><button class="puce" type="button" data-a="r-accords" aria-pressed="${s.accords}">Accords</button></div>` : ''}
         ${ps.length ? `<div class="feuille-m">${ps.map(p => `${p.titre ? `<h3>${esc(p.titre)}${p.t ? ` <small>${p.t}</small>` : ''}</h3>` : ''}${p.lignes.map(l => ligne(l, s.ton, bemol, s.accords)).join('')}`).join('')}</div>` : '<p class="petit doux">Les parties du morceau, avec les paroles et les accords si tu veux.</p>'}
         <div class="ligne-h sec-h"><p class="sec">Notes</p><button class="voir petit" type="button" data-a="r-notes" data-id="${esc(m.id)}">${m.notes ? 'Modifier' : 'Ajouter'}</button></div>
-        ${m.notes ? `<p class="notes">${esc(m.notes)}</p>` : '<p class="petit doux">Qui fait quoi, les départs, les points à surveiller.</p>'}`,
+        ${m.notes ? `<p class="notes">${esc(m.notes)}</p>` : "<p class='petit doux'>L'arrangement, les détails, les points à surveiller.</p>"}`,
       pied: i >= 0 && suite.length > 1 ? `<div class="suite"><button class="btn" type="button" data-a="r-suite" data-id="${esc(suite[i - 1]?.id || '')}" ${i ? '' : 'disabled'}>Précédent</button><button class="btn" type="button" data-a="r-suite" data-id="${esc(suite[i + 1]?.id || '')}" ${i < suite.length - 1 ? '' : 'disabled'}>Suivant</button></div>` : '' };
   } }; };
   const champ = (n, t, v, plus = '') => `<label class="ch">${t}<input name="${n}" value="${esc(v ?? '')}" autocomplete="off" ${plus}></label>`;
@@ -247,6 +249,7 @@ window.Repertoire = o => {
     + champ('b', 'Tempo, en BPM', m?.bpm, 'type="number" min="20" max="400" inputmode="numeric"') + champ('d', 'Durée', m?.duree ? mn(m.duree) : '', 'maxlength="8" placeholder="3:45"') + champ('g', 'Accordage', m?.accordage, 'maxlength="60"') + champ('u', "Ou un lien vers l'enregistrement, s'il est déjà en ligne", m?.audio?.url, 'type="url" maxlength="1000"'), m ? 'Enregistrer' : vue.onglet === 'essai' ? 'Proposer' : 'Ajouter au répertoire');
   const fFeuille = m => fSaisie(m.titre, 'Structure et paroles', 'r-feuille', m.id, `<p class="petit">Une ligne qui commence par # ouvre une partie. Les accords s'écrivent entre crochets : [Gm].</p><div class="choix" style="margin-top:12px">${PARTIES.map(p => `<button class="puce" type="button" data-a="r-partie" data-id="${p}">${p}</button>`).join('')}</div><textarea class="entree feuille-t" name="t" aria-label="Structure et paroles" maxlength="20000" spellcheck="false">${esc(m.feuille || '')}</textarea>`);
   const fNotes = m => fSaisie(m.titre, 'Notes', 'r-notes', m.id, `<textarea class="entree" name="t" rows="12" autofocus aria-label="Notes" maxlength="10000">${esc(m.notes || '')}</textarea>`);
+  const fMemo = m => fSaisie(m.titre, 'Pense-bête', 'r-memo', m.id, `<textarea class="entree" name="t" rows="4" autofocus aria-label="Pense-bête" maxlength="400" placeholder="Matt lance 1234, intro classique">${esc(m.memo || '')}</textarea>`);
   const fSet = s => fSaisie('Setlists', s ? 'Réglages de la setlist' : 'Nouvelle setlist', 's-reglages', s ? s.id : '', champ('n', 'Nom', s?.nom, 'required maxlength="200" autofocus') + champ('v', 'Durée visée, en minutes', s?.vise || '', 'type="number" min="0" max="600" inputmode="numeric"') + champ('e', 'Temps entre deux morceaux, en secondes', s ? s.ecart || 0 : 30, 'type="number" min="0" max="600" inputmode="numeric"'), s ? 'Enregistrer' : 'Créer');
   const fPause = (s, i) => fSaisie(s.nom, i ? 'Modifier la pause' : 'Ajouter une pause', 's-pause', `${s.id}:${i ? i.id : ''}`, champ('n', 'Nom', i ? i.pause : 'Pause', 'required maxlength="80" autofocus') + champ('d', 'Durée', i ? (i.duree ? mn(i.duree) : '') : '15:00', 'maxlength="8" placeholder="15:00"'), i ? 'Enregistrer' : 'Ajouter');
   const fDurees = ms => fSaisie('Setlists', 'Durées manquantes', 'r-durees', '', '<p class="petit" style="margin-bottom:18px">En minutes et secondes, par exemple 3:45. Laisse vide ce que tu ne sais pas.</p>' + ms.map(m => champ('d_' + m.id, esc(m.titre), '', 'maxlength="8" placeholder="3:45" inputmode="text"')).join(''));
@@ -262,6 +265,18 @@ window.Repertoire = o => {
     print();
   }
 
+  /* La feuille de scène : aperçu et choix dans un panneau, dessin et PDF dans scene.js. Les choix restent sur l'appareil. */
+  const SCENE = { ton: 'Tonalités', bpm: 'Tempos', memo: 'Pense-bêtes', parties: 'Structure : couplet, refrain…' }, CHOIX = 'tdd/scene';
+  let choixScene = { ton: 1, bpm: 1, memo: 1, parties: 0 }; try { Object.assign(choixScene, JSON.parse(localStorage.getItem(CHOIX))); } catch { /* stockage bloqué */ }
+  const pagesScene = s => window.Scene.composer({ nom: s.nom, rangs: compter(s).l.map(i => { const m = i.m && morceau(i.m); return m ? { titre: m.titre, ton: m.ton, bpm: m.bpm, memo: m.memo, parties: decouper(m.feuille).map(p => p.titre).filter(Boolean) } : { pause: i.pause }; }) }, choixScene);
+  const pdfScene = s => window.Scene.pdf(pagesScene(s), s.nom);
+  const partageable = () => { try { return !!navigator.canShare?.({ files: [new File([''], 'a.pdf', { type: 'application/pdf' })] }); } catch { return false; } };
+  const bPdf = sid => `<button class="btn or large" type="button" data-a="s-scene-pdf" data-id="${esc(sid)}">Enregistrer le PDF</button>`;
+  const fScene = sid => ({ rendu: () => { const s = setlist(sid); if (!s) return null; return { sur: s.nom, titre: 'Feuille de scène',
+    corps: `<div class="scene"><div class="scene-vue" aria-hidden="true"></div><div>${Object.entries(SCENE).map(([k, t]) => o.coche('s-scene-choix', k, !!choixScene[k], '', t)).join('')}</div></div>`,
+    pied: partageable() ? `<div class="suite">${bPdf(sid)}<button class="btn" type="button" data-a="s-scene-envoi" data-id="${esc(sid)}">Envoyer</button></div>` : bPdf(sid) }; },
+    apres: el => { const s = setlist(sid); el.classList.add('large-f'); if (s) $('.scene-vue', el).replaceChildren(...window.Scene.apercu(pagesScene(s))); } });
+
   /* ---------- Actions ---------- */
   const duo = b => b.dataset.id.split(':'), changer = (x, k, v) => { if (v === '' || v == null || v === 0) delete x[k]; else x[k] = v; };
   const A = {
@@ -269,7 +284,7 @@ window.Repertoire = o => {
     'r-chercher': () => { vue.q = ''; o.peindre(); $('#r-q').focus(); }, 'r-chercher-fin': () => { vue.q = null; o.peindre(); $('[data-a=r-chercher]').focus(); }, 'r-filtre': b => { vue.filtre = vue.filtre === b.dataset.id ? '' : b.dataset.id; o.peindre(); },
     'r-tri': b => o.menu(b, Object.entries(TRIS).map(([k, [t]]) => [k === vue.tri ? 'ok' : 'droite', t, '', () => { vue.tri = k; o.peindre(); }])),
     'r-nouveau': () => o.ouvrir(fFicheM(null)), 'r-fiche': b => o.ouvrir(fMorceau(b.dataset.id, b.closest('#ordre') ? vue.set : '')), 'r-suite': b => { const f = o.haute(); f.s.id = b.dataset.id; f.s.ton = 0; o.peindre(); $('.f-corps', f.el).scrollTop = 0; },
-    'r-modifier': b => o.ouvrir(fFicheM(morceau(b.dataset.id))), 'r-feuille': b => o.ouvrir(fFeuille(morceau(b.dataset.id))), 'r-notes': b => o.ouvrir(fNotes(morceau(b.dataset.id))), 'r-setlist': b => o.ouvrir(fDans(b.dataset.id)),
+    'r-modifier': b => o.ouvrir(fFicheM(morceau(b.dataset.id))), 'r-feuille': b => o.ouvrir(fFeuille(morceau(b.dataset.id))), 'r-notes': b => o.ouvrir(fNotes(morceau(b.dataset.id))), 'r-memo': b => o.ouvrir(fMemo(morceau(b.dataset.id))), 'r-setlist': b => o.ouvrir(fDans(b.dataset.id)),
     'r-mp3-ajouter': b => choisir(x => envoyer(b.dataset.id, x)),
     'r-idee': b => { const f = $('#f-r', o.haute().el).elements, x = idees[b.dataset.id]; f.t.value = x.titre; f.a.value = x.artiste; if (x.duree) f.d.value = mn(x.duree); proposer([]); f.a.focus(); },
     'r-mp3-fiche': b => { const f = o.haute(); choisir(async x => { if (await examiner(x) === null) return; f.mp3 = x; $('b', b.parentNode).textContent = x.name; $('span', b).textContent = 'Changer de fichier'; }); },
@@ -283,6 +298,10 @@ window.Repertoire = o => {
     'r-plus': b => { const m = morceau(b.dataset.id); o.menu(b, [['note', 'Modifier', '', () => o.ouvrir(fFicheM(m))], m.essai ? ['ok', 'Adopter', '', () => A['r-adopter'](b)] : ['bulle', "Remettre à l'essai", 'Le groupe revote', () => { const u = o.defaire(() => { m.essai = true; }); o.toast(`${m.titre} repasse à l'essai`, 'Annuler', u); }],
       ['corbeille', 'Supprimer', 'Aussi des setlists', () => { o.fermer(); if (joue === m.id) stop(); envois.get(m.id)?.arret.abort(); jeter(m.audio); const u = o.defaire(() => { const e = E(); e.morceaux.splice(e.morceaux.findIndex(x => x.id === m.id), 1); e.setlists.forEach(s => { s.items = s.items.filter(i => i.m !== m.id); }); }); o.toast(`${m.titre} supprimé`, 'Annuler', u); }, 'danger']]); },
     's-nouvelle': () => o.ouvrir(fSet(null)), 's-ajouter': b => o.ouvrir(fAjouter(b.dataset.id)), 's-poignee': () => {},
+    's-scene': b => o.ouvrir(fScene(b.dataset.id)),
+    's-scene-choix': b => { choixScene[b.dataset.id] = choixScene[b.dataset.id] ? 0 : 1; try { localStorage.setItem(CHOIX, JSON.stringify(choixScene)); } catch { /* stockage bloqué */ } o.peindre(); },
+    's-scene-pdf': b => { const f = pdfScene(setlist(b.dataset.id)), l = document.createElement('a'), u = l.href = URL.createObjectURL(f); l.download = f.name; l.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); o.toast(`« ${f.name} » est dans tes téléchargements`); },
+    's-scene-envoi': b => { const s = setlist(b.dataset.id); navigator.share({ files: [pdfScene(s)], title: s.nom }).catch(e => { if (e?.name !== 'AbortError') o.toast("L'envoi n'a pas marché. Enregistre le PDF, puis joins-le à ton message."); }); },
     's-pause': b => { const [sid, i] = duo(b), s = setlist(sid); o.ouvrir(fPause(s, i && s.items.find(x => x.id === i))); }, 's-durees': b => o.ouvrir(fDurees(compter(setlist(b.dataset.id)).manque)),
     's-bascule': b => { const [sid, id] = duo(b), s = setlist(sid); if (s) o.defaire(() => { if (s.items.some(i => i.m === id)) s.items = s.items.filter(i => i.m !== id); else s.items.push({ id: uid('i'), m: id, pos: Math.max(0, ...s.items.map(i => i.pos)) + 1 }); }); },
     's-concert': b => { const [sid, id] = duo(b), c = E().concerts.find(x => x.id === id); if (c) o.defaire(() => { if (c.setlist === sid) delete c.setlist; else c.setlist = sid; }); },
@@ -304,6 +323,7 @@ window.Repertoire = o => {
     },
     'r-feuille': (f, id) => { const m = morceau(id); if (!m) return perdu(); o.fermer(); o.defaire(() => changer(m, 'feuille', f.t.value.replace(/\s+$/, ''))); },
     'r-notes': (f, id) => { const m = morceau(id); if (!m) return perdu(); o.fermer(); o.defaire(() => changer(m, 'notes', f.t.value.trim())); },
+    'r-memo': (f, id) => { const m = morceau(id); if (!m) return perdu(); o.fermer(); o.defaire(() => changer(m, 'memo', f.t.value.trim())); },
     'r-durees': f => {
       const l = [...f].filter(i => i.name && i.name.startsWith('d_')).map(i => [i, morceau(i.name.slice(2)), secondes(i.value)]), faux = l.find(x => x[2] === null);
       if (faux) { faux[0].focus(); return o.toast('Écris la durée en minutes et secondes, par exemple 3:45.'); }
