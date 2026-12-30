@@ -5,7 +5,8 @@ window.Catalogue = (() => {
   const vus = new Map();
   async function chercher(q, signal) {
     const k = q.trim().replace(/\s+/g, ' ').toLowerCase(); if (vus.has(k)) return vus.get(k);
-    const r = await fetch('https://itunes.apple.com/search?' + new URLSearchParams({ media: 'music', entity: 'song', limit: 12, country: 'FR', term: k }), { signal });
+    /* Surtout pas « media=music » : sur iPhone, Apple renvoie alors vers l'app Musique (musics://) au lieu de répondre, et Safari bloque. */
+    const r = await fetch('https://itunes.apple.com/search?' + new URLSearchParams({ entity: 'song', limit: 12, country: 'FR', term: k }), { signal });
     if (!r.ok) throw new Error('Catalogue occupé');
     const la = new Set(), l = (await r.json()).results.filter(x => x.trackName && x.artistName).map(x => ({ titre: x.trackName.slice(0, 200), artiste: x.artistName.slice(0, 200), duree: Math.round((x.trackTimeMillis || 0) / 1000) }))
       .filter(x => { const c = (x.titre + '|' + x.artiste).toLowerCase(); return !la.has(c) && la.add(c); });

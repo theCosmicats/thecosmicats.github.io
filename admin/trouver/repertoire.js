@@ -329,7 +329,7 @@ window.Repertoire = o => {
   racine.addEventListener('input', e => {
     const f = e.target.form; if (e.target.name !== 't' || !f || f.dataset.f !== 'r-morceau' || f.dataset.id) return;
     clearTimeout(attenteIdees); recherche?.abort(); const q = e.target.value.trim(); if (q.length < 3) return proposer([]);
-    attenteIdees = setTimeout(async () => { const r = recherche = new AbortController(); try { const l = await window.Catalogue.chercher(q, r.signal); if (!r.signal.aborted && f.isConnected) proposer(l.slice(0, 5)); } catch { if (!r.signal.aborted && f.isConnected) proposer([]); } }, 400);
+    attenteIdees = setTimeout(async () => { const r = recherche = new AbortController(); try { const l = await window.Catalogue.chercher(q, r.signal); if (!r.signal.aborted && f.isConnected) proposer(l.slice(0, 5)); } catch { if (!r.signal.aborted && f.isConnected) { proposer([]); const z = $('.idees', f); z.innerHTML = "<p>Le catalogue ne répond pas. Remplis l'artiste et la durée à la main.</p>"; z.hidden = false; } } }, 400);
   });
   racine.addEventListener('input', e => { if (e.target.id === 'r-q') { vue.q = e.target.value; $('#r-liste').innerHTML = listeMorceaux(); } });
 
