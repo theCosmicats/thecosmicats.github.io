@@ -29,12 +29,12 @@ window.ImportMorceaux = o => {
       + formulaire('i-client', `<label class="ch" style="margin-top:18px">Client ID<input name="i-client" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" value="${esc(client())}"></label>`), pied: envoi('Enregistrer et me connecter') }),
     connexion: g => ({ sur: 'Importer une playlist', titre: 'Connecte-toi à Spotify', corps: erreurs(g) + `<p>Spotify va te demander de laisser ce site lire tes playlists. Rien n'est modifié sur ton compte, et tu reviens ici juste après.</p>${client() ? '<p class="petit" style="margin-top:22px"><button class="voir petit" type="button" data-a="i-relier">Changer le Client ID</button></p>' : ''}`, pied: `<button class="btn or large" type="button" data-a="i-connecter">Continuer avec Spotify</button>` }),
     lecture: () => ({ titre: 'Importer une playlist', corps: '<p class="doux" role="status">Lecture de la playlist…</p>' }),
-    liste: g => ({ sur: 'Importer', titre: 'Coller une liste de titres', corps: erreurs(g) + formulaire('i-titres', `<label class="ch">Une ligne par morceau : titre ; artiste<textarea name="i-titres" class="long" autofocus spellcheck="false" maxlength="30000" placeholder="Street Life ; The Crusaders&#10;Cool Cat ; Queen">${esc(g.texte)}</textarea></label>`), pied: envoi('Continuer') }),
+    liste: g => ({ sur: 'Importer', titre: 'Coller une liste de titres', corps: erreurs(g) + formulaire('i-titres', `<label class="ch">Une ligne par morceau, avec l'artiste si tu veux : titre ; artiste<textarea name="i-titres" class="long" autofocus spellcheck="false" maxlength="30000" placeholder="Street Life ; The Crusaders&#10;Cool Cat ; Queen">${esc(g.texte)}</textarea></label>`), pied: envoi('Continuer') }),
     choix: g => {
       const neufs = g.l.filter(x => !x.deja), deja = g.l.length - neufs.length, n = neufs.filter(x => x.on).length;
       return { sur: g.nom, titre: neufs.length ? `${N(neufs.length)} à ajouter` : 'Rien de nouveau', corps: `${g.total > g.l.length && g.total > 500 ? `<p class="petit">La playlist compte ${g.total} morceaux, on a pris les ${g.l.length} premiers.</p>` : ''}${deja ? `<p class="petit doux">${deja > 1 ? `${deja} morceaux sont déjà chez vous, ils ne seront pas ajoutés en double.` : "1 morceau est déjà chez vous, il ne sera pas ajouté en double."}</p>` : ''}
         ${neufs.length ? `<p class="petit" style="margin-top:14px">Où les ranger ?</p><div class="choix" role="group" aria-label="Où les ranger">${[[false, 'Au répertoire'], [true, "À l'essai, le groupe vote"]].map(([v, t]) => `<button class="puce" type="button" data-a="i-ranger" data-id="${v ? 1 : ''}" aria-pressed="${g.essai === v}">${t}</button>`).join('')}</div>
-        <button class="voir petit" type="button" data-a="i-tout">${n === neufs.length ? 'Tout décocher' : 'Tout cocher'}</button>${g.l.map((x, i) => x.deja ? '' : o.coche('i-coche', i, x.on, '', x.titre, [x.artiste, x.duree ? mn(x.duree) : '', x.voisin ? `tu as déjà « ${x.voisin} »` : ''].filter(Boolean).join(' · '))).join('')}` : '<p>Tous ces morceaux sont déjà au répertoire ou à l\'essai.</p>'}${g.spotify ? `<div style="margin-top:20px">${aide}</div>` : ''}`,
+        <button class="voir petit" type="button" data-a="i-tout">${n === neufs.length ? 'Tout décocher' : 'Tout cocher'}</button>${g.cherche ? '<p class="petit doux" role="status">Recherche des artistes et des durées…</p>' : ''}${g.l.map((x, i) => x.deja ? '' : o.coche('i-coche', i, x.on, '', x.titre, [x.artiste, x.duree ? mn(x.duree) : '', x.trouve ? 'artiste à vérifier' : '', x.voisin ? `tu as déjà « ${x.voisin} »` : ''].filter(Boolean).join(' · '))).join('')}` : '<p>Tous ces morceaux sont déjà au répertoire ou à l\'essai.</p>'}${g.spotify ? `<div style="margin-top:20px">${aide}</div>` : ''}`,
         pied: neufs.length ? `<button class="btn or large" type="button" data-a="i-ajouter" ${n ? '' : 'disabled'}>${n ? `Ajouter ${N(n)}` : 'Coche au moins un morceau'}</button>` : '<button class="btn or large" type="button" data-a="fermer">Terminé</button>' };
     }
   };
@@ -49,6 +49,18 @@ window.ImportMorceaux = o => {
       l.push({ ...x, titre: t, artiste: (x.artiste || '').slice(0, 200), deja, on: !deja && !memes.length, voisin: !deja && memes[0] ? [memes[0].titre, memes[0].artiste].filter(Boolean).join(', ') : '' });
     }
     return { etape: 'choix', nom, total, l, spotify, err: '' };
+  }
+  /* Liste collée : l'artiste et la durée manquants viennent du catalogue. Au-delà de 20 titres, Apple refuse : on s'arrête là. */
+  async function completer(g) {
+    const l = g.l.filter(x => !x.deja).slice(0, 20); g.cherche = l.length; o.peindre();
+    const un = async () => { for (let x; (x = l.shift()) && vivant(g) && g.etape === 'choix';) {
+      try {
+        const a = plat(x.artiste), r = (await window.Catalogue.chercher(`${nu(x.titre)} ${x.artiste}`)).find(y => cle(y.titre) === cle(x.titre) && (!a || plat(y.artiste).includes(a) || a.includes(plat(y.artiste))));
+        if (r) { x.duree = r.duree; if (!a) { x.artiste = r.artiste; x.trouve = true; } }
+      } catch { l.length = 0; }
+      if (vivant(g)) o.peindre();
+    } };
+    await Promise.all([un(), un(), un()]); g.cherche = 0; if (vivant(g)) o.peindre();
   }
   const probleme = (g, e) => { if (!vivant(g)) return; if (e.quoi === 'client') montrer({ etape: 'relier', err: e.message }); else if (e.quoi === 'connexion') montrer({ etape: 'connexion', err: '' }); else montrer({ etape: 'depart', err: e.message }); };
   async function lireLien(texte) {
@@ -86,7 +98,7 @@ window.ImportMorceaux = o => {
       const t = x['i-titres'].value, l = t.split('\n').map(y => y.trim().replace(/^\d{1,3}\s*[.)]\s+/, '')).filter(Boolean).slice(0, 500); f.texte = t;
       if (!l.length) return montrer({ err: 'Colle au moins un titre.' });
       if (l.some(y => /^https?:|^spotify:/i.test(y))) return montrer({ err: 'Ce sont des liens. Colle plutôt des titres, ou reviens en arrière et colle le lien de la playlist.' });
-      montrer(trier('Ta liste', l.length, l.map(y => { const [titre, artiste = ''] = /[;\t]/.test(y) ? y.split(/\s*[;\t]\s*/) : y.split(/\s+[-–—]\s+/); return { titre, artiste, duree: 0 }; }).filter(y => y.titre), false));
+      const g = f; montrer(trier('Ta liste', l.length, l.map(y => { const [titre, artiste = ''] = /[;\t]/.test(y) ? y.split(/\s*[;\t]\s*/) : y.split(/\s+[-–—]\s+/); return { titre, artiste, duree: 0 }; }).filter(y => y.titre), false)); completer(g);
     }
   };
   /* De retour de Spotify : on reprend où on en était. */

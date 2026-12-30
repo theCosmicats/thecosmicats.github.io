@@ -148,6 +148,9 @@ button.rg:hover b, a.rg:hover b { text-decoration: underline; text-underline-off
 .envoi { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 0; }
 .envoi p { flex: 1 1 100%; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; margin: 0; overflow-wrap: anywhere; } .envoi .etat { font-size: 14px; color: var(--encre3); }
 .tete > .importer { margin-left: auto; } .tete > .importer + .btn { margin-left: -8px; }
+.idees { margin: -10px 0 16px; border: 1px solid var(--trait); border-radius: 3px; background: #fff; }
+.idees button { display: block; width: 100%; padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--trait); } .idees button:hover, .idees button:focus-visible { background: var(--pale); }
+.idees b { font-weight: 600; } .idees em { display: block; font-style: normal; font-size: 14px; color: var(--encre3); } .idees p { margin: 0; padding: 6px 12px; font-size: 13px; color: var(--encre3); }
 .adresse { overflow-wrap: anywhere; user-select: all; }
 .fichier { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 6px; } .fichier b { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
 .envoi progress { flex: 1; min-width: 120px; height: 8px; accent-color: var(--violet); }
