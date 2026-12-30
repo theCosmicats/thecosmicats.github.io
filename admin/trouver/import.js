@@ -29,7 +29,8 @@ window.ImportMorceaux = o => {
       + formulaire('i-client', `<label class="ch" style="margin-top:18px">Client ID<input name="i-client" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" value="${esc(client())}"></label>`), pied: envoi('Enregistrer et me connecter') }),
     connexion: g => ({ sur: 'Importer une playlist', titre: 'Connecte-toi à Spotify', corps: erreurs(g) + `<p>Spotify va te demander de laisser ce site lire tes playlists. Rien n'est modifié sur ton compte, et tu reviens ici juste après.</p>${client() ? '<p class="petit" style="margin-top:22px"><button class="voir petit" type="button" data-a="i-relier">Changer le Client ID</button></p>' : ''}`, pied: `<button class="btn or large" type="button" data-a="i-connecter">Continuer avec Spotify</button>` }),
     lecture: () => ({ titre: 'Importer une playlist', corps: '<p class="doux" role="status">Lecture de la playlist…</p>' }),
-    liste: g => ({ sur: 'Importer', titre: 'Coller une liste de titres', corps: erreurs(g) + formulaire('i-titres', `<label class="ch">Une ligne par morceau, avec l'artiste si tu veux : titre ; artiste<textarea name="i-titres" class="long" autofocus spellcheck="false" maxlength="30000" placeholder="Street Life ; The Crusaders&#10;Cool Cat ; Queen">${esc(g.texte)}</textarea></label>`), pied: envoi('Continuer') }),
+    liste: g => ({ titre: 'Importer des morceaux', corps: erreurs(g) + formulaire('i-titres', `<label class="ch">Une ligne par morceau, avec l'artiste si tu veux : titre ; artiste<textarea name="i-titres" class="long" autofocus spellcheck="false" maxlength="30000" placeholder="Street Life ; The Crusaders&#10;Cool Cat ; Queen">${esc(g.texte)}</textarea></label>`) + '<p class="petit doux">L\'artiste et la durée se remplissent seuls quand ils manquent.</p>'
+      + (client() ? '' : '<p class="petit" style="margin-top:22px"><button class="voir petit" type="button" data-a="i-depart">Lire un lien Spotify (demande un compte Premium)</button></p>'), pied: envoi('Continuer') }),
     choix: g => {
       const neufs = g.l.filter(x => !x.deja), deja = g.l.length - neufs.length, n = neufs.filter(x => x.on).length;
       return { sur: g.nom, titre: neufs.length ? `${N(neufs.length)} à ajouter` : 'Rien de nouveau', corps: `${g.total > g.l.length && g.total > 500 ? `<p class="petit">La playlist compte ${g.total} morceaux, on a pris les ${g.l.length} premiers.</p>` : ''}${deja ? `<p class="petit doux">${deja > 1 ? `${deja} morceaux sont déjà chez vous, ils ne seront pas ajoutés en double.` : "1 morceau est déjà chez vous, il ne sera pas ajouté en double."}</p>` : ''}
@@ -74,7 +75,8 @@ window.ImportMorceaux = o => {
   async function mesPlaylists(g) { if (!client() || !S.connecte(client())) return; try { const mes = await S.playlists(); if (vivant(g)) { g.mes = mes; if (g.etape === 'depart') o.peindre(); } } catch { /* le lien reste possible */ } }
 
   const A = {
-    'i-ouvrir': () => ouvrir({ essai: o.essai() }),
+    'i-ouvrir': () => ouvrir({ essai: o.essai(), etape: client() ? 'depart' : 'liste' }), // sans app Spotify, on commence par ce qui marche sans compte
+    'i-depart': () => montrer({ etape: 'depart', texte: '', err: '' }),
     'i-liste': () => montrer({ etape: 'liste', texte: '', err: '' }), 'i-relier': () => montrer({ etape: 'relier', err: '' }),
     'i-playlist': b => lireLien('https://open.spotify.com/playlist/' + b.dataset.id),
     'i-connecter': () => S.connecter(client(), { texte: f.texte, essai: f.essai }),
