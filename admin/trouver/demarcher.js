@@ -12,7 +12,6 @@ window.Demarcher = outil => {
   const midi = d => new Date(d + 'T12:00');
   const liste = (l, mot = 'et') => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ` ${mot} ` + l[l.length - 1];
   const maju = s => s.charAt(0).toUpperCase() + s.slice(1);
-  const mini = s => s.charAt(0).toLowerCase() + s.slice(1);
   const moisDe = d => midi(d).toLocaleDateString('fr-FR', { month: 'long' });
   const an = d => d.slice(0, 4) === auj().slice(0, 4) ? '' : ' ' + d.slice(0, 4);
   const quantieme = d => String(+d.slice(8)).replace(/^1$/, '1er');
@@ -52,46 +51,61 @@ window.Demarcher = outil => {
     const ds = [...vue.dates].filter(d => d >= auj()).sort(); if (!ds.length) return '';
     return liste(ds.map((d, i) => `le ${midi(d).toLocaleDateString('fr-FR', { weekday: 'long' })} ${quantieme(d)}${ds[i + 1] && ds[i + 1].slice(0, 7) === d.slice(0, 7) ? '' : ' ' + moisDe(d)}`), 'ou');
   }
-  const OCCASION = { guinguette: 'Pour une soirée en plein air', camping: 'Pour une soirée avec vos vacanciers', festival: 'Pour votre programmation', salle: 'Sur votre scène', asso: 'Pour un de vos événements', ponctuel: 'Pour un de vos événements' };
-  function offre(l) {
-    if (!G.pitch) return '';
-    const r = (fiche().reprises || '').replace(/[.…\s]+$/, ''), debut = OCCASION[l.type] || 'Pour une soirée chez vous';
-    return `${debut}, ${mini(G.pitch)}`.replace(/reprises/, r ? `reprises (${r}…)` : 'reprises');
-  }
-  function ecoute() {
-    const v = (fiche().videos || [])[0], t = v && v.titre.replace(/\s+(par|des|de)\s+(the\s+)?cosmicats$/i, '');
-    return [v && `Pour nous voir jouer${t ? ` « ${t} »` : ''} : https://youtu.be/${v.id}`, G.site && `Et le reste est sur notre site : ${G.site}`].filter(Boolean).join('\n');
-  }
   function accroche(l) {
     const p = passages(l), la = au(l.nom), ou = la || 'chez vous', st = communs(l);
-    if (joue(l)) return p.length ? `On a déjà joué ${ou}${p.length > 1 ? `, la dernière fois en ${moisDe(p[0].date)}${an(p[0].date)}` : ` en ${moisDe(p[0].date)}${an(p[0].date)}`}, et on aimerait beaucoup revenir.` : `On a déjà joué ${ou}, et on aimerait beaucoup revenir.`;
-    const style = st.length ? `, et que le style ${liste(st)} y avait sa place` : '';
-    if (l.dernier > auj()) return `J'ai vu qu'un concert était annoncé ${la || `chez vous, ${court(l.nom)},`} le ${quantieme(l.dernier)} ${moisDe(l.dernier)}${style}. On aimerait beaucoup y jouer à notre tour.`;
-    if (l.dernier >= dans(-365)) return `J'ai vu ${la ? `qu'il y avait eu un concert ${la}` : `${/^[aeiouyéèêàâîôh]/i.test(court(l.nom)) ? "qu'" : "que "}${court(l.nom)} avait accueilli un concert`} en ${moisDe(l.dernier)}${style}. On aimerait beaucoup y jouer à notre tour.`;
+    if (joue(l)) return p.length ? `On a déjà joué ${ou}${p.length > 1 ? ', la dernière fois' : ''} en ${moisDe(p[0].date)}${an(p[0].date)}, et on aimerait beaucoup revenir.` : `On a déjà joué ${ou}, et on aimerait beaucoup revenir.`;
+    const style = st.length ? `, et que le style ${liste(st)} y avait sa place` : '', envie = 'On aimerait beaucoup y jouer à notre tour.';
+    if (l.dernier > auj()) return `J'ai vu qu'un concert était annoncé ${la || `chez vous, ${court(l.nom)},`} le ${quantieme(l.dernier)} ${moisDe(l.dernier)}${style}. ${envie}`;
+    if (l.dernier >= dans(-365)) return `J'ai vu ${la ? `qu'il y avait eu un concert ${la}` : `${/^[aeiouyéèêàâîôh]/i.test(court(l.nom)) ? "qu'" : 'que '}${court(l.nom)} avait accueilli un concert`} en ${moisDe(l.dernier)}${style}. ${envie}`;
     return la ? `On aimerait beaucoup jouer ${la}.` : `On cherche où jouer${l.ville ? ` à ${maju(l.ville)}` : ''}, et ${court(l.nom)} nous tente bien.`;
   }
-  function coin(l) {
-    if (joue(l)) return '';
-    const v = voisins(l), k = km(l), ici = l.ville && plat(l.ville) === plat(G.ville);
-    if (v.length) { const a = v.map(au); return a.every(Boolean) ? `On a déjà joué pas loin de chez vous, ${liste(a)}.` : `On a déjà joué pas loin de chez vous (${v.join(', ')}).`; }
-    if (ici) return `On est de ${G.ville}, comme vous.`;
-    if (k <= 40) return `On est de ${G.ville}, à ${k < 8 ? 'quelques kilomètres' : k < 15 ? 'une dizaine de kilomètres' : k < 25 ? 'une vingtaine de kilomètres' : k < 35 ? 'une trentaine de kilomètres' : 'une quarantaine de kilomètres'} de chez vous.`;
-    return l.ville ? `On est de ${G.ville} et on viendrait volontiers jusqu'à ${maju(l.ville)}.` : '';
+  /* Le voisinage, sauf si le texte du groupe cite déjà ces lieux. */
+  function coin(l, texte) {
+    const v = joue(l) ? [] : voisins(l).filter(n => !plat(texte).includes(plat(n).replace(/^(les?|la|l) /, '')));
+    if (!v.length) return '';
+    const a = v.map(au); return a.every(Boolean) ? `On a déjà joué pas loin de chez vous, ${liste(a)}.` : `On a déjà joué pas loin de chez vous (${v.join(', ')}).`;
   }
+
+  /* Le texte du groupe, le même pour tous. [prénom], [lieu] et [dates] sont remplacés par ce qui est propre à chaque lieu.
+     La version du groupe, avec ses numéros de téléphone, est dans le dépôt privé (reglages de suivi.json) : pas de numéro ici, ce fichier est public. */
+  const DEFAUT = () => { const f = fiche(), v = (f.videos || [])[0], titre = v && v.titre.replace(/\s+(par|des|de)\s+(the\s+)?cosmicats$/i, ''); return `Je suis [prénom], de ${G.nom}, un groupe de 5 musicien.ne.s de la région nantaise. [lieu]
+
+Ce qu'on propose :
+- un pop-rock coloré, un brin cosmique ;)
+- un concert énergique de 1h30
+- des reprises "à notre sauce" (Queen, M, The Eagles, Gala, ABBA, Rita Mitsouko...) et des compos originales
+- notre propre sono si vous n'êtes pas équipés
+
+On joue dans les bars et événements de la région (Les Filles de la Côte, le Brocéliande, Jarry Party...) et on serait ravi.e.s de venir faire danser votre public !
+
+${v ? `Pour nous voir jouer${titre ? ` « ${titre} »` : ''} : https://youtu.be/${v.id}
+Et le reste est` : 'Pour nous écouter, tout est'} sur notre site : ${G.site}${f.instagram ? `
+Sur Instagram : ${f.instagram}` : ''}
+
+[dates] Est-ce qu'on peut s'appeler dans les prochains jours pour en discuter ?
+
+Bien musicalement,
+[prénom], pour ${G.nom}${f.email ? `
+Contact : ${f.email}` : ''}`; };
+  const texteGroupe = () => (etat().reglages.find(x => x.id === 'mail') || {}).texte || DEFAUT();
+  const remplir = (t, lieu, ds) => t.replace(/\[prénom\]/g, () => moi).replace(/\[lieu\]/g, () => lieu).replace(/\[dates\]/g, () => ds).split('\n').map(x => x.trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+
   const CONTACT = { email: 'On vous a écrit', fb: 'On vous a écrit sur Messenger', ig: 'On vous a écrit sur Instagram', phone: 'On vous a appelés', place: 'On est passés vous voir' };
   function rediger(l, p) {
-    const nom = prenoms(l), salut = `Bonjour${nom ? ' ' + nom : ''},`, ou = au(l.nom), quand = periode(), ds = dates(), fin = `Merci, et à bientôt,\n${moi}, pour ${G.nom}`;
+    const nom = prenoms(l), salut = `Bonjour${nom ? ' ' + nom : ''},`, ou = au(l.nom), quand = periode(), ds = dates(), t = texteGroupe();
+    const quandTxt = ds ? `On pourrait venir par exemple ${ds}.` : quand ? `On cherche des dates ${quand}.` : '', appel = "Est-ce qu'on peut s'appeler dans les prochains jours pour en discuter ?";
     const suivi = p && p.etape !== 'todo', h = suivi && [...p.histo].sort((a, b) => b.ts - a.ts).find(x => CONTACT[x.canal]);
-    const pro = ds ? `On pourrait venir par exemple ${ds}. Est-ce ${/ ou /.test(ds) ? "qu'une de ces dates" : 'que cette date'} vous irait ?` : quand ? `On cherche des dates ${quand}. Est-ce qu'il vous reste une soirée libre ?` : 'Est-ce que vous avez des dates ouvertes dans les prochains mois ?';
     const objet = ou ? `Un concert pop-rock ${quand ? quand + ' ' : ''}${ou} ?` : `${court(l.nom)} : un concert pop-rock ${quand || 'chez vous'} ?`;
-    const qui = `Je suis ${moi}, de ${G.nom}, ${G.quoi}.`;
-    const blocs = suivi
-      ? [salut, `${h ? `${CONTACT[h.canal]} le ${quantieme(iso(new Date(h.ts)))} ${moisDe(iso(new Date(h.ts)))}` : 'On vous a contactés il y a quelque temps'} au sujet d'un concert ${ou || 'chez vous'}, et je me permets de revenir vers vous. On est ${G.nom}, ${G.quoi}, et on aimerait toujours ${joue(l) ? 'revenir' : 'venir'} jouer.`, ecoute(), pro, fin]
-      : [salut, `${qui} ${accroche(l)}`, [coin(l), offre(l)].filter(Boolean).join(' '), ecoute(), pro, fin];
-    const v = (fiche().videos || [])[0];
-    const message = [salut, suivi ? blocs[1] : `${qui} ${accroche(l)}`, v ? `Pour nous voir jouer : https://youtu.be/${v.id}` : G.site, pro, moi].filter(Boolean).join('\n\n');
-    return { objet: objet, corps: blocs.filter(Boolean).join('\n\n'), message };
+    const date = h && iso(new Date(h.ts)), signature = remplir(t, '', '').split('\n\n').pop();
+    const debut = suivi ? `${h ? `${CONTACT[h.canal]} le ${quantieme(date)} ${moisDe(date)}` : 'On vous a contactés il y a quelque temps'} au sujet d'un concert ${ou || 'chez vous'}. Je suis ${moi}, de ${G.nom}, ${G.quoi}, et on aimerait toujours ${joue(l) ? 'revenir' : 'venir'} faire danser votre public !`
+      : `Je suis ${moi}, de ${G.nom}, ${G.quoi}. ${accroche(l)}`;
+    const site = G.site ? `Pour nous voir et nous écouter : ${G.site}` : '', demande = `${quandTxt} ${appel}`.trim();
+    return {
+      objet, message: [salut, debut, site, demande, moi].filter(Boolean).join('\n\n'),
+      corps: `${salut}\n\n` + (suivi ? [debut, site, demande, signature].filter(Boolean).join('\n\n') : remplir(t, [accroche(l), coin(l, t)].filter(Boolean).join(' '), quandTxt))
+    };
   }
+  const fModele = () => ({ fixe: true, saisie: true, rendu: () => ({ sur: 'Démarcher', titre: 'Le mail du groupe', corps: `<form id="f-modele" data-f="d-modele"><p class="petit doux" style="margin-bottom:12px">Le même texte pour tous les lieux et tout le groupe. Le « Bonjour » s'ajoute tout seul. <b>[prénom]</b> devient celui de la personne qui écrit, <b>[lieu]</b> la phrase sur le lieu, <b>[dates]</b> les dates que tu proposes.</p><label class="ch">Texte<textarea class="long" name="t" maxlength="6000">${esc(texteGroupe())}</textarea></label></form>`, pied: '<button class="btn or large" type="submit" form="f-modele">Enregistrer</button>' }) });
 
   /* ---------- La cible ---------- */
   function candidats() {
@@ -118,7 +132,8 @@ window.Demarcher = outil => {
       <p class="sur sec">Autour de ${esc(G.ville)}</p><div class="choix">${DISTANCES.map(([d, t]) => puce('d-dist', d, vue.dist === d, t)).join('')}</div>
       <p class="sur sec">Pour jouer quand ?</p><div class="choix">${prochainsMois().map(m => puce('d-mois', m, vue.mois.has(m), maju(moisDe(m + '-01')))).join('')}</div>
       ${ss.length ? `<p class="sur sec">Des dates à proposer (facultatif)</p><p class="petit doux">Les vendredis et samedis sans concert, événement ni absence dans le calendrier.</p><div class="choix">${ok.map(d => puce('d-date', d, vue.dates.has(d), midi(d).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }))).join('') || '<p class="doux">Aucune date libre sur cette période.</p>'}</div>` : ''}
-      <button class="rg" type="button" role="switch" aria-checked="${vue.mail}" data-a="d-mail"><span hidden></span><span><b>Seulement avec un mail connu</b></span><span class="inter"></span></button>`,
+      <button class="rg" type="button" role="switch" aria-checked="${vue.mail}" data-a="d-mail"><span hidden></span><span><b>Seulement avec un mail connu</b></span><span class="inter"></span></button>
+      <button class="rg" type="button" data-a="d-modele"><span class="vig">${ico('mail')}</span><span><b>Le mail du groupe</b><em>Le texte commun à tous les lieux</em></span><span class="fin">Modifier</span></button>`,
       pied: `<p class="petit doux" role="status" style="margin-bottom:10px">${cs.length ? `${lieuxN(cs.length)}, dont ${n || 'aucun'} avec un mail. Ceux qu'on peut joindre passent en premier.` : 'Aucun lieu à démarcher avec ces choix.'}</p><button class="btn or large" type="button" data-a="d-go" ${cs.length ? '' : 'disabled'}>${k > 1 ? `Écrire aux ${k} premiers` : 'Écrire'}</button>` };
   } });
 
@@ -149,7 +164,7 @@ window.Demarcher = outil => {
   }
   const basculer = (s, v) => { s.has(v) ? s.delete(v) : s.add(v); outil.peindre(); };
   const A = {
-    demarcher: () => ouvrir(fCible()), 'd-type': b => { if (!b.dataset.id) { vue.types.clear(); outil.peindre(); } else basculer(vue.types, b.dataset.id); },
+    demarcher: () => ouvrir(fCible()), 'd-modele': () => ouvrir(fModele()), 'd-type': b => { if (!b.dataset.id) { vue.types.clear(); outil.peindre(); } else basculer(vue.types, b.dataset.id); },
     'd-dist': b => { vue.dist = +b.dataset.id; outil.peindre(); }, 'd-mois': b => basculer(vue.mois, b.dataset.id), 'd-date': b => basculer(vue.dates, b.dataset.id), 'd-mail': () => { vue.mail = !vue.mail; outil.peindre(); },
     'd-go': () => { vue.file = candidats().slice(0, PAR_SERIE).map(c => c.id); vue.i = vue.faits = 0; montrer(); },
     'd-passer': suivant, 'd-suite': () => { fermer(); ouvrir(fCible()); },
@@ -160,6 +175,13 @@ window.Demarcher = outil => {
       else toast('Tu les as eus ?', "Noter l'appel", () => noter(id, canal));
     }
   };
-  const FORM = { 'd-lettre': (f, id) => { const a = f.a.value.trim(); location.href = outil.mailto(a, f.o.value, f.m.value); noter(id, 'email', a); } };
+  const FORM = {
+    'd-modele': f => {
+      const t = f.t.value.trim(); fermer();
+      const u = defaire(() => { const r = etat().reglages, m = r.find(x => x.id === 'mail'); if (m) m.texte = t; else r.push({ id: 'mail', texte: t }); });
+      toast(t ? 'Mail du groupe enregistré' : "Retour au texte d'origine", 'Annuler', u);
+    },
+    'd-lettre': (f, id) => { const a = f.a.value.trim(); location.href = outil.mailto(a, f.o.value, f.m.value); noter(id, 'email', a); }
+  };
   return { A, FORM, rediger };
 };

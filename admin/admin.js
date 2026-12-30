@@ -363,7 +363,7 @@
   };
   function outil() {
     return { site, badge, titre: (t) => { document.title = t + " · The Cosmicats"; }, membres: () => C.membres.map((m) => m.prenom).filter(Boolean),
-      fiche: () => ({ reprises: C.reprises, videos: C.videos }), // pour les mails de démarchage
+      fiche: () => ({ videos: C.videos, email: C.contact.email, instagram: C.contact.instagram }), // pour les mails de démarchage
       /* la clé ne marche plus, sans doute parce que le mot de passe a changé ailleurs */
       cleRefusee: async () => { if (!$("#vue")) return; await sauver(); stock.oublier("cosmicats-cle"); location.reload(); } };
   }
