@@ -147,6 +147,11 @@
     }
   }
 
+  /* Le compte rendu de la tâche automatique (automate/rappels.mjs) ; null tant qu'elle n'a rien fait. */
+  async function automate() {
+    try { return JSON.parse(lireTexte((await gh('/contents/automate.json')).json.content)); } catch (e) { if (e.code === 404) return null; throw e; }
+  }
+
   /* ---------- Entrée ---------- */
   async function porte(quoi, { page, entrer, esc, membres }) {
     if (quoi === 'moi') {
@@ -166,6 +171,6 @@
     page(cas[0], cas[1], '', 'Réessayer', entrer);
   }
 
-  const chemins = { etat, sync, remplir, envoyerAudio, lireAudio, retirerAudio };
+  const chemins = { etat, sync, remplir, envoyerAudio, lireAudio, retirerAudio, automate };
   window.API = Object.assign(async (chemin, corps) => chemins[chemin](corps), { rythme: 15000, delai: 1200, porte, changer: () => { stock.oublier(MOI); location.reload(); } });
 })();

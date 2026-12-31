@@ -5,8 +5,8 @@
   'use strict';
   const { ecart, appliquer, poser, vide, copie, COLS } = window.Etat, api = window.API;
   const RUBRIQUES = { trouver: 'trouver', pistes: 'trouver', agenda: 'agenda', repertoire: 'repertoire', setlists: 'setlists' };
-  /* « #setlist-abc » appartient à la rubrique Setlists ; null si l'adresse n'est pas celle d'un outil. */
-  const rubrique = h => { h = h.replace(/^#/, ''); return /^setlist-[\w-]+$/.test(h) ? 'setlists' : Object.hasOwn(RUBRIQUES, h) ? RUBRIQUES[h] : null; };
+  /* « #setlist-abc » appartient à la rubrique Setlists, « #agenda-c.abc » au calendrier ; null si l'adresse n'est pas celle d'un outil. */
+  const rubrique = h => { h = h.replace(/^#/, ''); return /^setlist-[\w-]+$/.test(h) ? 'setlists' : /^agenda-[\w.%@-]+$/.test(h) ? 'agenda' : Object.hasOwn(RUBRIQUES, h) ? RUBRIQUES[h] : null; };
 
   const GABARIT = `
 <div class="outil">

@@ -294,6 +294,7 @@ button.vig:hover { background: var(--violet); }
 .ag-r { font-size: 13.5px; font-weight: 600; } .ag-di.oui .ag-r { color: var(--vert); } .ag-di.non .ag-r { color: var(--rouge); }
 .ag-k { position: absolute; top: 9px; right: 9px; font-size: 13px; color: var(--encre2); font-variant-numeric: tabular-nums; }
 .ag-remplir { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; } .ag-remplir span { flex-basis: 100%; }
+.ag-etapes { margin: 12px 0; padding-left: 22px; } .ag-etapes li { margin-bottom: 12px; } .ag-etapes li::marker { font-weight: 600; } .ag-etapes a, .ag-alerte a { text-decoration: underline; font-weight: 600; }
 .rg.ag-qui > span:first-child { flex: 1; min-width: 0; } .rg.ag-qui > .ag-deux { display: flex; gap: 6px; flex: none; } .ag-deux .puce { font-weight: 500; }
 .ag-suite .rg > .fin:last-child { flex: none; margin-left: auto; white-space: nowrap; }
 .ag-suite { border: 1px solid var(--trait); padding: 16px; border-radius: 4px; }

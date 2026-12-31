@@ -543,9 +543,9 @@ placer(t);
   /* Appelé par l'administration quand on arrive sur une rubrique des outils, d'après l'adresse de la page. */
   const aller = () => {
     const h = location.hash;
-    vue.partie = h === '#agenda' ? 'agenda' : h === '#repertoire' ? 'repertoire' : h === '#setlists' ? 'setlists' : h.startsWith('#setlist-') ? 'setlist' : 'dates';
+    vue.partie = h.startsWith('#agenda') ? 'agenda' : h === '#repertoire' ? 'repertoire' : h === '#setlists' ? 'setlists' : h.startsWith('#setlist-') ? 'setlist' : 'dates';
     if (vue.partie === 'dates') vue.onglet = h === '#pistes' ? 'pistes' : 'carte';
-    quitter(); R.aller(h); peindre(); scrollTo(0, 0);
+    quitter(); R.aller(h); peindre(); scrollTo(0, 0); C.aller(h);
     if (vue.partie === 'dates' && vue.onglet === 'carte') { monterCarte(); if (carte) { carte.resize(); dessiner(); } }
   };
   const quitter = () => { while (pile.length) fermer(); fermerMenu(); };

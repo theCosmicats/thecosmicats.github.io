@@ -7,6 +7,8 @@ window.Agenda = outil => {
   'use strict';
   const { $, $$, esc, ico, uid, plat, url, pl, iso, auj, jour, ouvrir, fermer, haute, menu, toast, defaire, telecharger, coche, etat, lieux, coords, telHref, G, moi, partage } = outil;
   const ROUTE = [['17:00', 'Arrivée, déchargement'], ['17:30', 'Balances'], ['19:00', 'Repas'], ['20:00', 'Ouverture des portes'], ['21:00', 'Début du set'], ['22:30', 'Fin du set'], ['23:00', 'Démontage, chargement']];
+  /* L'adresse d'un lieu contient souvent déjà sa ville. */
+  const avecVille = (adr, ville) => [adr, ville && !(adr || '').includes(ville) && ville].filter(Boolean).join(', '), adresse = l => l ? avecVille(l.adr, l.ville) : '';
   const PLACE = { adresse: 'Adresse', parking: 'Parking', loge: 'Loge', repas: 'Repas', hebergement: 'Hébergement', cachet: 'Cachet ou défraiement' };
   const CATS = ['Photo, vidéo', "Moment d'équipe", 'Réunion', 'Événement'];
   const FILTRES = { tout: 'Tout', concert: 'Concerts', repet: 'Répètes', evt: 'Événements' };
@@ -112,7 +114,8 @@ window.Agenda = outil => {
       <section class="ag-suite"><h2>${ce ? 'À venir' : 'Ce mois-ci'}</h2>${suite.map(x => rang(x)).join('') || '<p class="vide">Rien de prévu.</p>'}
         <p class="sur sec">Absences à venir</p>${absences.map(rangAbs).join('')}
         <button class="rg" type="button" data-a="ag-absent"><span class="vig">${ico('plus')}</span><span><b>Noter une absence</b><em>La tienne ou celle d'un autre membre</em></span></button>
-        <button class="rg" type="button" data-a="ag-export"><span class="vig">${ico('export')}</span><span><b>Mettre dans mon agenda</b><em>Un fichier pour Apple, Google ou Outlook</em></span></button></section></div>`;
+        <button class="rg" type="button" data-a="ag-tel"><span class="vig">${ico('cal')}</span><span><b>Dans mon agenda</b><em>Sur ton téléphone, mis à jour tout seul</em></span></button>
+        <button class="rg" type="button" data-a="ag-rappels"><span class="vig">${ico('mail')}</span><span><b>Rappels par mail</b><em>La veille, et avant si tu n'as pas répondu</em></span></button></section></div>`;
   }
   const periodeAbs = a => a.au > a.du ? `Du ${a.du.slice(0, 7) === a.au.slice(0, 7) ? jourCourt(a.du).replace(/^\S+ /, '') : a.du.slice(0, 4) === a.au.slice(0, 4) ? jour(a.du).replace(/ \d{4}$/, '') : jour(a.du)} au ${jour(a.au)}` : maju(long(a.du));
   const detail = a => [a.motif, a.par ? `noté par ${a.par}` : ''].filter(Boolean).join(' · ');
@@ -172,7 +175,7 @@ window.Agenda = outil => {
     const outils = `<button class="rond" type="button" data-a="ag-plus" data-id="${esc(ref)}" aria-label="Plus d'actions" aria-haspopup="menu">${ico('points', 20)}</button>`;
     const tete = `<p class="ag-quand">${esc(periode(x))}${x.heure ? `<br>${esc(horaire(x))}` : ''}</p>${x.ville ? `<p class="doux">${esc(x.ville)}</p>` : ''}${etiquette(x) ? `<p class="ag-statut ${classe(x)}">${x.annule ? (x.genre === 'concert' ? 'Concert annulé' : 'Date annulée') : 'À confirmer'}</p>` : ''}`;
     if (x.genre === 'concert') {
-      const r = [...(o.route || [])].sort((a, b) => minutes(a.h) - minutes(b.h)), place = o.place || {}, adr = place.adresse || (l && [l.adr, l.ville].filter(Boolean).join(', ')) || '', c = l ? coords(l) : {};
+      const r = [...(o.route || [])].sort((a, b) => minutes(a.h) - minutes(b.h)), place = o.place || {}, adr = place.adresse || adresse(l) || '', c = l ? coords(l) : {};
       return { sur: 'Concert', titre: x.nom, outils, corps: `${tete}${ab.length && !x.annule ? `<p class="ag-alerte danger">${esc(liste(ab))} pas dispo ce jour-là</p>` : ''}${x.annule || passe || !dispos(x.date).length ? '' : `<p class="ag-ligne"><span>Dispo</span><b class="ag-ok">${esc(dispos(x.date).length === membres().length ? 'Tout le groupe' : liste(dispos(x.date)))}</b></p>`}
         ${x.option ? `<button class="btn or large" type="button" data-a="ag-statut" data-id="${esc(ref)}" data-s="" style="margin-top:14px">${ico('ok')}Confirmer la date</button>` : ''}
         ${o.duree ? `<p class="petit doux" style="margin-top:10px">Durée demandée : ${esc(o.duree)} min</p>` : ''}
@@ -244,30 +247,69 @@ window.Agenda = outil => {
   function texteMessage(x) {
     const quand = `${long(x.date)}${x.heure ? `, ${horaire(x)}` : ''}`;
     if (x.genre === 'concert') {
-      const l = lieux().get(x.o.lieu), p = x.o.place || {}, adr = p.adresse || (l && [l.adr, l.ville].filter(Boolean).join(', ')) || x.ville;
+      const l = lieux().get(x.o.lieu), p = x.o.place || {}, adr = p.adresse || adresse(l) || x.ville;
       return [`${x.option ? 'Date à confirmer' : 'Concert'} : ${x.nom}, ${quand}`, adr, (x.o.route || []).length ? '\n' + [...x.o.route].sort((a, b) => minutes(a.h) - minutes(b.h)).map(e => `${h(e.h)} : ${e.t}`).join('\n') : '', setlist(x) ? `Setlist : ${setlist(x).nom}` : '', ...Object.entries(PLACE).filter(([k]) => !['adresse', 'cachet'].includes(k) && p[k]).map(([k, t]) => `${t} : ${p[k]}`)].filter(Boolean).join('\n');
     }
     const m = presences(x)[''];
-    return [`${x.nom} : ${quand}${x.ville ? `, ${x.ville}` : ''}.`, (p => p ? `Au programme : ${p}` : '')([setlist(x) && setlist(x).nom, ...travail(x).map(k => k.titre), x.o.programme].filter(Boolean).join(', ')), m.length ? `${liste(m)}, vous venez ?`.replace('vous venez', m.length > 1 ? 'vous venez' : 'tu viens') : '', /^https:/.test(location.protocol) ? `Réponds ici : ${location.origin}${location.pathname}#agenda` : ''].filter(Boolean).join('\n');
+    return [`${x.nom} : ${quand}${x.ville ? `, ${x.ville}` : ''}.`, (p => p ? `Au programme : ${p}` : '')([setlist(x) && setlist(x).nom, ...travail(x).map(k => k.titre), x.o.programme].filter(Boolean).join(', ')), m.length ? `${liste(m)}, vous venez ?`.replace('vous venez', m.length > 1 ? 'vous venez' : 'tu viens') : '', /^https:/.test(location.protocol) ? `Réponds ici : ${lienDate(x)}` : ''].filter(Boolean).join('\n');
   }
   const fMessage = ref => ({ fixe: true, saisie: true, rendu: () => ({ sur: trouver(ref).nom, titre: 'Le message', corps: `<form id="f-ag" data-f="ag-message"><label class="ch">Message<textarea class="long" name="m">${esc(texteMessage(trouver(ref)))}</textarea></label></form>`, pied: '<div class="actions" style="margin:0"><button class="btn" type="button" data-a="ag-copier">Copier</button><button class="btn or" style="flex:1" type="submit" form="f-ag">Ouvrir WhatsApp</button></div>' }) });
 
   /* ---------- Fichier pour Apple, Google, Outlook ---------- */
-  function ics(xs) {
+  /* « lie » : le fichier de l'abonnement, relu tout seul par les téléphones. Il est lisible par qui a le lien : ni notes, ni prénoms, ni cachet.
+     Son contenu ne change que si une date change, pour ne pas être réécrit à chaque passage. */
+  const FUSEAU = ['BEGIN:VTIMEZONE', 'TZID:Europe/Paris', 'BEGIN:DAYLIGHT', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0200', 'TZNAME:CEST', 'DTSTART:19700329T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT', 'BEGIN:STANDARD', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'TZNAME:CET', 'DTSTART:19701025T030000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD', 'END:VTIMEZONE'];
+  const lienDate = x => `${location.origin}${location.pathname}#agenda-${encodeURIComponent(x.ref.replace('/', '.'))}`;
+  function ics(xs, lie) {
+    const tz = lie ? ';TZID=Europe/Paris' : '';
     const t = s => String(s).replace(/([,;\\])/g, '\\$1').replace(/\r?\n/g, '\\n'), nu = d => d.replace(/-/g, ''), quand = (d, hh) => `${nu(minutes(hh) >= 1440 ? plus(d, 1) : d)}T${hh.replace(':', '')}00`;
     const plie = l => { const o = []; let c = '', n = 0; for (const k of l) { const p = new TextEncoder().encode(k).length; if (n + p > 74) { o.push(c); c = ' '; n = 1; } c += k; n += p; } return [...o, c].join('\r\n'); };
-    const lignes = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//The Cosmicats//Calendrier//FR', 'CALSCALE:GREGORIAN', `X-WR-CALNAME:${t(G.nom)}`];
+    const lignes = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//The Cosmicats//Calendrier//FR', 'CALSCALE:GREGORIAN', `X-WR-CALNAME:${t(G.nom)}`, ...(lie ? ['X-WR-TIMEZONE:Europe/Paris', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H', ...FUSEAU] : [])];
     for (const x of xs.filter(k => !k.annule)) {
       const r = x.genre === 'concert' ? [...(x.o.route || [])].sort((a, b) => minutes(a.h) - minutes(b.h)) : [], de = r.length ? r[0].h : x.heure, a = r.length > 1 ? r[r.length - 1].h : r.length ? '' : x.fin, l = x.genre === 'concert' && lieux().get(x.o.lieu);
       const a_ = hh => x.genre === 'concert' ? quand(x.date, hh) : `${nu(hh < de ? plus(x.date, 1) : x.date)}T${hh.replace(':', '')}00`; // une répète qui finit après minuit finit le lendemain
       const debut = de && a_(de), fin = a && a !== de && !x.au && a_(a);
-      lignes.push('BEGIN:VEVENT', `UID:${t(x.ref.replace('/', '-'))}@trouver-des-dates`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`,
-        ...(de && !x.au ? [`DTSTART:${debut}`, fin ? `DTEND:${fin}` : 'DURATION:PT2H'] : [`DTSTART;VALUE=DATE:${nu(x.date)}`, `DTEND;VALUE=DATE:${nu(plus(x.au || x.date, 1))}`]),
-        `SUMMARY:${t(`${x.option ? 'OPTION · ' : ''}${G.nom} · ${x.nom}`)}`, ...(x.ville || l ? [`LOCATION:${t([x.genre === 'concert' ? x.nom : '', (x.o.place || {}).adresse || (l && l.adr), x.ville].filter(Boolean).join(', '))}`] : []),
-        ...(r.length || x.o.programme || x.o.notes ? [`DESCRIPTION:${t([...r.map(e => `${h(e.h)} : ${e.t}`), x.o.programme, x.o.notes].filter(Boolean).join('\n'))}`] : []), 'TRANSP:OPAQUE', 'END:VEVENT');
+      lignes.push('BEGIN:VEVENT', `UID:${t(x.ref.replace('/', '-'))}@trouver-des-dates`, `DTSTAMP:${lie ? nu(x.date) + 'T000000Z' : new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`,
+        ...(de && !x.au ? [`DTSTART${tz}:${debut}`, fin ? `DTEND${tz}:${fin}` : 'DURATION:PT2H'] : [`DTSTART;VALUE=DATE:${nu(x.date)}`, `DTEND;VALUE=DATE:${nu(plus(x.au || x.date, 1))}`]),
+        `SUMMARY:${t(`${x.option ? 'OPTION · ' : ''}${G.nom} · ${x.nom}`)}`, ...(x.ville || l ? [`LOCATION:${t([x.genre === 'concert' ? x.nom : '', avecVille((x.o.place || {}).adresse || adresse(l), x.ville)].filter(Boolean).join(', '))}`] : []),
+        ...(d => d.length ? [`DESCRIPTION:${t(d.join('\n'))}`] : [])([...r.map(e => `${h(e.h)} : ${e.t}`), ...(lie ? [setlist(x) && `Setlist : ${setlist(x).nom}`, lienDate(x)] : [x.o.programme, x.o.notes])].filter(Boolean)), 'TRANSP:OPAQUE', 'END:VEVENT');
     }
     return [...lignes, 'END:VCALENDAR', ''].map(plie).join('\r\n');
   }
+
+  /* ---------- Agenda du téléphone et rappels par mail ----------
+     Le travail se fait hors de cette page : automate/rappels.mjs, lancé chaque heure par le dépôt privé. Il laisse son compte rendu dans automate.json. */
+  const SECRETS = 'https://github.com/theCosmicats/trouver-des-dates/settings/secrets/actions/new';
+  const JETON = 'https://github.com/settings/personal-access-tokens/new?' + new URLSearchParams({ name: 'Agenda des Cosmicats', description: 'Met à jour le calendrier auquel les téléphones du groupe sont abonnés.', expires_in: 'none', gists: 'write' }).toString().replace(/\+/g, '%20');
+  const DELAIS = [[3, '3 jours avant'], [7, '1 semaine'], [14, '2 semaines'], [21, '3 semaines'], [30, '1 mois']];
+  const dehors = (u, t) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${t}</a>`;
+  const etapes = l => `<ol class="ag-etapes">${l.map(x => `<li>${x}</li>`).join('').replace(/« /g, '«&nbsp;').replace(/ »/g, '&nbsp;»')}</ol>`;
+  const ranger = nom => `${dehors(SECRETS, 'Ouvre le coffre du dépôt privé')}, écris <b>${nom}</b> dans « Name », colle dans « Secret », puis « Add secret ».`;
+  const vieux = a => a && a.le && a.le < plus(auj(), -3) ? `<p class="ag-alerte danger">Plus de mise à jour depuis le ${long(a.le)}. Regarde l'onglet « Actions » du ${dehors('https://github.com/theCosmicats/trouver-des-dates/actions', 'dépôt privé')}.</p>` : '';
+  /* Le compte rendu arrive après l'ouverture de la feuille. */
+  const avecEtat = rendre => el => {
+    const z = $('.ag-etat', el);
+    window.API('automate').then(a => { z.innerHTML = vieux(a) + rendre(a || {}); }, () => { z.innerHTML = '<p class="doux">GitHub ne répond pas. Réessaie dans un instant.</p>'; });
+  };
+  const fTel = () => ({ fixe: true, rendu: () => ({ sur: 'Calendrier', titre: 'Dans mon agenda', corps: `<div class="ag-etat"><p class="doux">Chargement…</p></div>
+      <p class="sur sec">Sans abonnement</p><button class="rg" type="button" data-a="ag-export"><span class="vig">${ico('export')}</span><span><b>Un simple fichier</b><em>Il ne se met pas à jour</em></span></button>` }),
+    apres: avecEtat(({ agenda: a = {} }) => {
+      if (!a.url) return `<p>Chacun pourra s'abonner depuis son téléphone, et les dates se mettront à jour toutes seules.</p>${a.erreur ? '<p class="ag-alerte danger">GitHub refuse la clé. Refais les deux étapes.</p>' : ''}<p class="sur sec">À brancher une seule fois</p><p class="petit doux">Par la personne qui gère le compte GitHub du groupe.</p>
+        ${etapes([`${dehors(JETON, 'Crée une clé')}, tout est déjà rempli : descends, « Generate token », et copie-la. Elle ne sert qu'à ce calendrier.`, ranger('CLE_AGENDA')])}<p class="petit doux">Le lien apparaît ici dans l'heure.</p>`;
+      const w = a.url.replace(/^https?:/, 'webcal:');
+      return `${a.erreur ? '<p class="ag-alerte danger">Le calendrier ne se met plus à jour : GitHub refuse la clé.</p>' : ''}<a class="rg" href="${esc(w)}"><span class="vig">${ico('tel')}</span><span><b>iPhone, iPad ou Mac</b><em>Touche ici, puis « S'abonner »</em></span></a>
+        <a class="rg" target="_blank" rel="noopener noreferrer" href="https://calendar.google.com/calendar/r?cid=${encodeURIComponent(w)}"><span class="vig">${ico('cal')}</span><span><b>Google Agenda</b><em>À faire une fois sur un ordinateur, il arrive ensuite sur ton téléphone</em></span></a>
+        <button class="rg" type="button" data-a="ag-lien" data-id="${esc(a.url)}"><span class="vig">${ico('lien')}</span><span><b>Copier le lien</b><em>Pour une autre appli</em></span></button>
+        <p class="petit doux" style="margin-top:12px">Concerts, répètes et événements, avec l'adresse et le déroulé. Un changement arrive en quelques heures, parfois un jour chez Google.</p><p class="petit doux">Garde ce lien pour le groupe : il montre les dates sans mot de passe.</p>`;
+    }) });
+  const reglage = () => etat().reglages.find(x => x.id === 'rappels') || {};
+  const fRappels = () => ({ fixe: true, saisie: true, rendu: () => { const r = reglage(); return { sur: 'Calendrier', titre: 'Rappels par mail', corps: `<p>La veille, chacun reçoit l'heure, l'adresse et le programme. Avant, ceux qui n'ont pas répondu à une répète ou à un événement reçoivent une relance.</p>
+      <div class="ag-etat" style="margin:12px 0 20px"></div>
+      <form id="f-ag" data-f="ag-rappels"><p class="petit">Les rappels du groupe</p>${puces('actif', r.non ? 'non' : 'oui', [['oui', 'Activés'], ['non', 'Coupés']])}<p class="petit">Relancer ceux qui n'ont pas répondu</p>${puces('delai', r.delai || 3, DELAIS)}
+      <p class="sur sec">Qui les reçoit</p><p class="petit doux" style="margin-bottom:12px">Laisse vide pour ne rien recevoir.</p>${moiDabord().map(m => ch(esc(m), 'mail_' + m, r['mail_' + m], 'email', 'maxlength="200" inputmode="email" placeholder="adresse mail"')).join('')}</form>`, pied: '<button class="btn or large" type="submit" form="f-ag">Enregistrer</button>' }; },
+    apres: avecEtat(({ mail: m = {} }) => m.ok ? `<p class="petit ag-ok">Branché sur le mail du groupe${m.dernier ? ` (dernier envoi : ${jour(m.dernier)})` : ''}</p>`
+      : `${m.erreur ? '<p class="ag-alerte danger">Gmail refuse le mot de passe. Refais les deux étapes.</p>' : ''}<p class="sur sec">À brancher une seule fois</p><p class="petit doux">Aucun mail ne part avant. Avec le Gmail du groupe, celui affiché sur le site.</p>
+        ${etapes([`Connecté à ce Gmail, ${dehors('https://myaccount.google.com/apppasswords', 'crée un mot de passe d\'application')} nommé « Rappels » et copie les 16 lettres. Google demande d'abord la ${dehors('https://myaccount.google.com/signinoptions/twosv', 'validation en deux étapes')} si elle n'est pas activée.`, ranger('MDP_MAIL')])}`) });
 
   /* ---------- Actions ---------- */
   const poser = (o, k, v) => { if (v === '' || v === undefined || v === null) delete o[k]; else o[k] = v; };
@@ -297,6 +339,8 @@ window.Agenda = outil => {
     'ag-type': b => { const x = trouver(b.dataset.id), u = defaire(() => { x.o.route = ROUTE.map(([a, t]) => ({ id: uid('e'), h: a, t })); }); toast('Déroulé type ajouté, règle les heures', 'Annuler', u); },
     'ag-etape-retire': () => { const f = haute(), x = actif(f); fermer(); if (!x) return; const u = defaire(() => { x.o.route = (x.o.route || []).filter(e => e.id !== f.etape); }); toast('Étape retirée', 'Annuler', u); },
     'ag-abs-retire': b => { const a = etat().absences.find(k => k.id === b.dataset.id); if (!a) return; const u = defaire(() => { const E = etat(); E.absences = E.absences.filter(k => k.id !== a.id); }); toast(a.qui === moi ? 'Absence retirée' : `Absence de ${a.qui} retirée`, 'Annuler', u); },
+    'ag-tel': () => ouvrir(fTel()), 'ag-rappels': () => ouvrir(fRappels()),
+    'ag-lien': async b => { try { await navigator.clipboard.writeText(b.dataset.id); toast('Lien copié'); } catch { toast('La copie n\'a pas marché.'); } },
     'ag-dispos': () => { vue.dispos = !vue.dispos; vue.qui = moi; vue.note = 'oui'; if (vue.dispos && vue.mois < auj().slice(0, 7)) vue.mois = auj().slice(0, 7); dessiner(); $('[data-a=ag-dispos]', zone).focus({ preventScroll: true }); },
     'ag-qui': b => { vue.qui = b.dataset.id; dessiner(); viser('ag-qui', vue.qui); }, 'ag-note': b => { vue.note = b.dataset.id; dessiner(); viser('ag-note', vue.note); },
     'ag-di': b => { const d = b.dataset.id; defaire(() => noterJour(vue.qui, d, dispo(vue.qui, d) === vue.note ? '' : vue.note)); viser('ag-di', d); },
@@ -369,6 +413,11 @@ window.Agenda = outil => {
       const du = val(f, 'du'), au = val(f, 'au') || du; if (au < du) return toast('La fin est avant le début.');
       const qui = val(f, 'qui') || moi; fermer(); const u = defaire(() => { const a = { id: uid('ab'), qui, du, au, ...parMoi(qui) }; poser(a, 'motif', val(f, 'motif')); etat().absences.push(a); oterDispos(qui, du, au); }); toast(qui === moi ? 'Absence notée, le groupe la voit' : `Absence de ${qui} notée, le groupe la voit`, 'Annuler', u);
     },
+    'ag-rappels': f => {
+      const vus = membres().filter(m => val(f, 'mail_' + m)); fermer();
+      const u = defaire(() => { const l = etat().reglages; let o = l.find(x => x.id === 'rappels'); if (!o) l.push(o = { id: 'rappels' }); poser(o, 'non', val(f, 'actif') === 'non' ? 1 : ''); poser(o, 'delai', +val(f, 'delai') === 3 ? '' : +val(f, 'delai')); membres().forEach(m => poser(o, 'mail_' + m, val(f, 'mail_' + m))); });
+      toast(val(f, 'actif') === 'non' ? 'Rappels coupés pour tout le groupe' : vus.length ? `Rappels enregistrés pour ${liste(vus)}` : 'Enregistré, personne ne reçoit de rappel', 'Annuler', u);
+    },
     'ag-etape': f => { const s = haute(), x = actif(s); fermer(); if (!x) return; defaire(() => { const r = (x.o.route || []).filter(e => e.id !== s.etape); x.o.route = [...r, { id: s.etape || uid('e'), h: val(f, 'h'), t: val(f, 't') }]; }); },
     'ag-place': f => { const s = haute(), x = actif(s); fermer(); if (!x) return; defaire(() => { const p = {}; for (const k of Object.keys(PLACE)) poser(p, k, val(f, k)); x.o.place = p; }); },
     'ag-texte': f => { const s = haute(), x = actif(s); fermer(); if (!x) return; defaire(() => poser(ecrire(x), s.champ, val(f, 't'))); },
@@ -379,5 +428,13 @@ window.Agenda = outil => {
   const dessiner = () => zone && !zone.hidden && peindre(zone);
   /* Une soirée où le groupe peut jouer : ni concert, ni événement, ni absence. Une répète se déplace. */
   const libre = d => !entre(d, d).some(x => !x.annule && x.genre !== 'repet') && !absents(d).length;
-  return { A, FORM, surveiller, libre, absents: d => nomsAbsents(d), dispos: d => [dispos(d).length, membres().length], peindre: el => { zone = el; peindre(el); }, attente: () => entre(auj(), plus(auj(), 30)).filter(x => x.genre !== 'concert' && !x.annule && !reponse(x, moi)).length };
+  /* « #agenda-c.abc » ouvre la date, depuis un mail ou l'agenda du téléphone. */
+  const aller = h => {
+    if (!h.startsWith('#agenda-')) return;
+    let ref = ''; try { ref = decodeURIComponent(h.slice(8)).replace('.', '/'); } catch { /* adresse abîmée */ }
+    history.replaceState(null, '', '#agenda'); const x = ref.includes('/') && trouver(ref);
+    if (!x) return toast('Cette date n\'est plus au calendrier.');
+    vue.dispos = false; vue.mois = x.date.slice(0, 7); dessiner(); ouvrir(fVoir(ref));
+  };
+  return { A, FORM, surveiller, libre, aller, entre, reponse, presences, liste, ics, recap: texteMessage, lienDate, plus, ecartJours, long, horaire, setlist, travail, absents: d => nomsAbsents(d), dispos: d => [dispos(d).length, membres().length], peindre: el => { zone = el; peindre(el); }, attente: () => entre(auj(), plus(auj(), 30)).filter(x => x.genre !== 'concert' && !x.annule && !reponse(x, moi)).length };
 };
